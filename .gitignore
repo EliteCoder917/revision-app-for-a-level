@@ -1,0 +1,30 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pfx
+
+# Private exam material: licensed for personal use only, never publish
+A Level Past Papers/
+local-packs/
+*.pdf
+ocr_map.json
+A-Level-Revision-Claude-Prompt.md
+
+# Local tools, builds and data
+.tools/
+artifacts/
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+__pycache__/
+.venv/
+.pytest_cache/
+node_modules/
+*.db
+*.db-shm
+*.db-wal
+tools/ingestion/work/
+supabase/.temp/

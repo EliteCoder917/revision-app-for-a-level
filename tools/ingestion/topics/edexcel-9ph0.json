@@ -1,0 +1,540 @@
+{
+ "course": "edexcel-9ph0",
+ "note": "Topic names are short labels. Descriptions and keywords are original.",
+ "topics": [
+  {
+   "id": "ph-1",
+   "name": "Working as a physicist",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-1.1",
+   "name": "Units and estimates",
+   "level": "subtopic",
+   "parent": "ph-1",
+   "keywords": [
+    "si base unit",
+    "base units",
+    "order of magnitude",
+    "estimate the"
+   ]
+  },
+  {
+   "id": "ph-1.2",
+   "name": "Uncertainty and practical skills",
+   "level": "subtopic",
+   "parent": "ph-1",
+   "keywords": [
+    "uncertainty",
+    "percentage uncertainty",
+    "random error",
+    "systematic error",
+    "resolution",
+    "micrometer",
+    "vernier"
+   ]
+  },
+  {
+   "id": "ph-2",
+   "name": "Mechanics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-2.1",
+   "name": "Motion and suvat",
+   "level": "subtopic",
+   "parent": "ph-2",
+   "keywords": [
+    "acceleration",
+    "velocity",
+    "displacement",
+    "speed",
+    "projectile",
+    "falls",
+    "velocity-time",
+    "constant speed"
+   ]
+  },
+  {
+   "id": "ph-2.2",
+   "name": "Forces and Newton's laws",
+   "level": "subtopic",
+   "parent": "ph-2",
+   "keywords": [
+    "newton",
+    "resultant force",
+    "free-body",
+    "weight",
+    "tension",
+    "friction",
+    "normal contact"
+   ]
+  },
+  {
+   "id": "ph-2.3",
+   "name": "Momentum and moments",
+   "level": "subtopic",
+   "parent": "ph-2",
+   "keywords": [
+    "momentum",
+    "collision",
+    "moment",
+    "centre of gravity",
+    "equilibrium"
+   ]
+  },
+  {
+   "id": "ph-2.4",
+   "name": "Energy, work and power",
+   "level": "subtopic",
+   "parent": "ph-2",
+   "keywords": [
+    "kinetic energy",
+    "potential energy",
+    "work done",
+    "power",
+    "efficiency",
+    "gravitational potential energy"
+   ]
+  },
+  {
+   "id": "ph-3",
+   "name": "Electric circuits",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-3.1",
+   "name": "Current, p.d. and resistance",
+   "level": "subtopic",
+   "parent": "ph-3",
+   "keywords": [
+    "current",
+    "potential difference",
+    "resistance",
+    "ohm",
+    "resistor",
+    "i-v",
+    "charge carriers",
+    "drift velocity"
+   ]
+  },
+  {
+   "id": "ph-3.2",
+   "name": "Resistivity and conduction",
+   "level": "subtopic",
+   "parent": "ph-3",
+   "keywords": [
+    "resistivity",
+    "thermistor",
+    "ldr",
+    "semiconductor",
+    "filament",
+    "number density"
+   ]
+  },
+  {
+   "id": "ph-3.3",
+   "name": "Power, e.m.f. and potential dividers",
+   "level": "subtopic",
+   "parent": "ph-3",
+   "keywords": [
+    "e.m.f.",
+    "emf",
+    "internal resistance",
+    "potential divider",
+    "potentiometer",
+    "battery",
+    "cell"
+   ]
+  },
+  {
+   "id": "ph-4",
+   "name": "Materials",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-4.1",
+   "name": "Fluids and viscosity",
+   "level": "subtopic",
+   "parent": "ph-4",
+   "keywords": [
+    "viscosity",
+    "upthrust",
+    "density",
+    "terminal velocity",
+    "stokes",
+    "laminar",
+    "fluid"
+   ]
+  },
+  {
+   "id": "ph-4.2",
+   "name": "Solids under load",
+   "level": "subtopic",
+   "parent": "ph-4",
+   "keywords": [
+    "young modulus",
+    "stress",
+    "strain",
+    "hooke",
+    "extension",
+    "breaking",
+    "elastic",
+    "plastic deformation",
+    "stiffness",
+    "spring constant"
+   ]
+  },
+  {
+   "id": "ph-5",
+   "name": "Waves and particle nature of light",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-5.1",
+   "name": "Wave behaviour",
+   "level": "subtopic",
+   "parent": "ph-5",
+   "keywords": [
+    "wavelength",
+    "frequency",
+    "transverse",
+    "longitudinal",
+    "polaris",
+    "phase",
+    "wavefront",
+    "ultrasound",
+    "pulse-echo"
+   ]
+  },
+  {
+   "id": "ph-5.2",
+   "name": "Superposition and diffraction",
+   "level": "subtopic",
+   "parent": "ph-5",
+   "keywords": [
+    "interference",
+    "superposition",
+    "standing wave",
+    "stationary wave",
+    "node",
+    "antinode",
+    "diffraction grating",
+    "diffraction",
+    "coherent",
+    "path difference"
+   ]
+  },
+  {
+   "id": "ph-5.3",
+   "name": "Refraction and lenses",
+   "level": "subtopic",
+   "parent": "ph-5",
+   "keywords": [
+    "refraction",
+    "refractive index",
+    "critical angle",
+    "total internal reflection",
+    "lens",
+    "focal length",
+    "magnification",
+    "dioptre"
+   ]
+  },
+  {
+   "id": "ph-5.4",
+   "name": "Quantum behaviour",
+   "level": "subtopic",
+   "parent": "ph-5",
+   "keywords": [
+    "photon",
+    "photoelectric",
+    "work function",
+    "threshold frequency",
+    "energy level",
+    "de broglie",
+    "spectrum",
+    "wave-particle"
+   ]
+  },
+  {
+   "id": "ph-6",
+   "name": "Further mechanics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-6.1",
+   "name": "Impulse and momentum in 2D",
+   "level": "subtopic",
+   "parent": "ph-6",
+   "keywords": [
+    "impulse",
+    "elastic collision",
+    "inelastic",
+    "conservation of momentum"
+   ]
+  },
+  {
+   "id": "ph-6.2",
+   "name": "Circular motion",
+   "level": "subtopic",
+   "parent": "ph-6",
+   "keywords": [
+    "circular",
+    "centripetal",
+    "angular velocity",
+    "radian"
+   ]
+  },
+  {
+   "id": "ph-7",
+   "name": "Electric and magnetic fields",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-7.1",
+   "name": "Electric fields and capacitors",
+   "level": "subtopic",
+   "parent": "ph-7",
+   "keywords": [
+    "electric field",
+    "coulomb",
+    "capacitor",
+    "capacitance",
+    "time constant",
+    "discharge",
+    "field strength",
+    "parallel plates"
+   ]
+  },
+  {
+   "id": "ph-7.2",
+   "name": "Magnetic fields and induction",
+   "level": "subtopic",
+   "parent": "ph-7",
+   "keywords": [
+    "magnetic flux",
+    "magnetic field",
+    "induced",
+    "electromagnetic induction",
+    "faraday",
+    "lenz",
+    "transformer",
+    "coil",
+    "tesla",
+    "alternating current"
+   ]
+  },
+  {
+   "id": "ph-8",
+   "name": "Nuclear and particle physics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-8.1",
+   "name": "Accelerators and detectors",
+   "level": "subtopic",
+   "parent": "ph-8",
+   "keywords": [
+    "cyclotron",
+    "linac",
+    "accelerator",
+    "detector",
+    "tracks",
+    "bubble chamber",
+    "alpha particle scattering",
+    "thermionic",
+    "electron beam",
+    "drift tube"
+   ]
+  },
+  {
+   "id": "ph-8.2",
+   "name": "Particles and interactions",
+   "level": "subtopic",
+   "parent": "ph-8",
+   "keywords": [
+    "quark",
+    "lepton",
+    "baryon",
+    "meson",
+    "hadron",
+    "antiparticle",
+    "muon",
+    "neutrino",
+    "positron",
+    "strangeness",
+    "pion",
+    "kaon"
+   ]
+  },
+  {
+   "id": "ph-9",
+   "name": "Thermodynamics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-9.1",
+   "name": "Internal energy and heating",
+   "level": "subtopic",
+   "parent": "ph-9",
+   "keywords": [
+    "specific heat",
+    "latent heat",
+    "internal energy",
+    "temperature"
+   ]
+  },
+  {
+   "id": "ph-9.2",
+   "name": "Ideal gases and black bodies",
+   "level": "subtopic",
+   "parent": "ph-9",
+   "keywords": [
+    "ideal gas",
+    "pressure",
+    "boltzmann",
+    "absolute zero",
+    "black body",
+    "stefan",
+    "wien",
+    "molecules"
+   ]
+  },
+  {
+   "id": "ph-10",
+   "name": "Space",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-10.1",
+   "name": "Stars and distances",
+   "level": "subtopic",
+   "parent": "ph-10",
+   "keywords": [
+    "luminosity",
+    "parallax",
+    "standard candle",
+    "hertzsprung",
+    "main sequence",
+    "star",
+    "red giant",
+    "white dwarf"
+   ]
+  },
+  {
+   "id": "ph-10.2",
+   "name": "Cosmology",
+   "level": "subtopic",
+   "parent": "ph-10",
+   "keywords": [
+    "red shift",
+    "redshift",
+    "hubble",
+    "galaxy",
+    "dark matter",
+    "universe",
+    "doppler"
+   ]
+  },
+  {
+   "id": "ph-11",
+   "name": "Nuclear radiation",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-11.1",
+   "name": "Binding energy, fission and fusion",
+   "level": "subtopic",
+   "parent": "ph-11",
+   "keywords": [
+    "binding energy",
+    "fission",
+    "fusion",
+    "mass deficit",
+    "nucleon"
+   ]
+  },
+  {
+   "id": "ph-11.2",
+   "name": "Radioactive decay",
+   "level": "subtopic",
+   "parent": "ph-11",
+   "keywords": [
+    "half-life",
+    "decay constant",
+    "activity",
+    "radioactive",
+    "beta",
+    "gamma",
+    "alpha radiation",
+    "background radiation",
+    "isotope"
+   ]
+  },
+  {
+   "id": "ph-12",
+   "name": "Gravitational fields",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-12.1",
+   "name": "Gravity and orbits",
+   "level": "subtopic",
+   "parent": "ph-12",
+   "keywords": [
+    "gravitational field",
+    "orbit",
+    "satellite",
+    "gravitational potential",
+    "newton's law of gravitation",
+    "planet",
+    "kepler"
+   ]
+  },
+  {
+   "id": "ph-13",
+   "name": "Oscillations",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ph-13.1",
+   "name": "Simple harmonic motion",
+   "level": "subtopic",
+   "parent": "ph-13",
+   "keywords": [
+    "simple harmonic",
+    "oscillat",
+    "pendulum",
+    "amplitude",
+    "period of oscillation"
+   ]
+  },
+  {
+   "id": "ph-13.2",
+   "name": "Resonance and damping",
+   "level": "subtopic",
+   "parent": "ph-13",
+   "keywords": [
+    "resonance",
+    "damping",
+    "damped",
+    "natural frequency",
+    "forced"
+   ]
+  }
+ ]
+}

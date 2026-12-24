@@ -1,0 +1,126 @@
+{
+ "course": "aqa-7402",
+ "note": "Topic names are short labels. Descriptions and keywords are original.",
+ "topics": [
+  {
+   "id": "bi-1",
+   "name": "Biological molecules",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "bi-1.1",
+   "name": "Carbohydrates, lipids and proteins",
+   "level": "subtopic",
+   "parent": "bi-1",
+   "keywords": [
+    "starch",
+    "glucose",
+    "lipid",
+    "protein",
+    "amino acid"
+   ]
+  },
+  {
+   "id": "bi-1.2",
+   "name": "Enzymes",
+   "level": "subtopic",
+   "parent": "bi-1",
+   "keywords": [
+    "enzyme",
+    "active site",
+    "substrate",
+    "inhibitor"
+   ]
+  },
+  {
+   "id": "bi-2",
+   "name": "Cells",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "bi-2.1",
+   "name": "Cell structure",
+   "level": "subtopic",
+   "parent": "bi-2",
+   "keywords": [
+    "organelle",
+    "mitochond",
+    "nucleus",
+    "microscope"
+   ]
+  },
+  {
+   "id": "bi-2.2",
+   "name": "Transport across membranes",
+   "level": "subtopic",
+   "parent": "bi-2",
+   "keywords": [
+    "osmosis",
+    "diffusion",
+    "active transport",
+    "membrane"
+   ]
+  },
+  {
+   "id": "bi-3",
+   "name": "Exchange with the environment",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "bi-3.1",
+   "name": "Gas exchange",
+   "level": "subtopic",
+   "parent": "bi-3",
+   "keywords": [
+    "alveol",
+    "gills",
+    "stomata"
+   ]
+  },
+  {
+   "id": "bi-3.2",
+   "name": "Mass transport",
+   "level": "subtopic",
+   "parent": "bi-3",
+   "keywords": [
+    "haemoglobin",
+    "xylem",
+    "phloem",
+    "heart"
+   ]
+  },
+  {
+   "id": "bi-4",
+   "name": "Genetic information and variation",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "bi-4.1",
+   "name": "DNA and protein synthesis",
+   "level": "subtopic",
+   "parent": "bi-4",
+   "keywords": [
+    "dna",
+    "mrna",
+    "codon",
+    "gene",
+    "mutation"
+   ]
+  },
+  {
+   "id": "bi-4.2",
+   "name": "Biodiversity",
+   "level": "subtopic",
+   "parent": "bi-4",
+   "keywords": [
+    "biodiversity",
+    "species",
+    "classification"
+   ]
+  }
+ ]
+}

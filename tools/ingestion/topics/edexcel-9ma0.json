@@ -1,0 +1,413 @@
+{
+ "course": "edexcel-9ma0",
+ "note": "Topic names are short labels. Descriptions and keywords are original.",
+ "topics": [
+  {
+   "id": "ma-p1",
+   "name": "Proof",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p1.1",
+   "name": "Methods of proof",
+   "level": "subtopic",
+   "parent": "ma-p1",
+   "keywords": [
+    "prove by",
+    "proof",
+    "contradiction",
+    "counter example",
+    "counter-example",
+    "exhaustion",
+    "irrational"
+   ]
+  },
+  {
+   "id": "ma-p2",
+   "name": "Algebra and functions",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p2.1",
+   "name": "Indices, surds and quadratics",
+   "level": "subtopic",
+   "parent": "ma-p2",
+   "keywords": [
+    "surd",
+    "quadratic",
+    "discriminant",
+    "completing the square",
+    "simultaneous",
+    "inequalit"
+   ]
+  },
+  {
+   "id": "ma-p2.2",
+   "name": "Polynomials and partial fractions",
+   "level": "subtopic",
+   "parent": "ma-p2",
+   "keywords": [
+    "factor theorem",
+    "polynomial",
+    "partial fraction",
+    "algebraic division",
+    "remainder"
+   ]
+  },
+  {
+   "id": "ma-p2.3",
+   "name": "Functions and graphs",
+   "level": "subtopic",
+   "parent": "ma-p2",
+   "keywords": [
+    "range of",
+    "domain",
+    "inverse function",
+    "f-1",
+    "composite",
+    "modulus",
+    "sketch the graph",
+    "transformation"
+   ]
+  },
+  {
+   "id": "ma-p3",
+   "name": "Coordinate geometry",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p3.1",
+   "name": "Lines and circles",
+   "level": "subtopic",
+   "parent": "ma-p3",
+   "keywords": [
+    "circle",
+    "centre",
+    "radius",
+    "tangent to the circle",
+    "perpendicular",
+    "straight line",
+    "gradient of the line"
+   ]
+  },
+  {
+   "id": "ma-p3.2",
+   "name": "Parametric equations",
+   "level": "subtopic",
+   "parent": "ma-p3",
+   "keywords": [
+    "parametric",
+    "cartesian equation"
+   ]
+  },
+  {
+   "id": "ma-p4",
+   "name": "Sequences and series",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p4.1",
+   "name": "Binomial expansion",
+   "level": "subtopic",
+   "parent": "ma-p4",
+   "keywords": [
+    "binomial expansion",
+    "ascending powers",
+    "binomial"
+   ]
+  },
+  {
+   "id": "ma-p4.2",
+   "name": "Arithmetic and geometric series",
+   "level": "subtopic",
+   "parent": "ma-p4",
+   "keywords": [
+    "arithmetic",
+    "geometric",
+    "sum to infinity",
+    "common ratio",
+    "common difference",
+    "sequence",
+    "recurrence",
+    "series"
+   ]
+  },
+  {
+   "id": "ma-p5",
+   "name": "Trigonometry",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p5.1",
+   "name": "Identities and equations",
+   "level": "subtopic",
+   "parent": "ma-p5",
+   "keywords": [
+    "sin",
+    "cos",
+    "tan",
+    "identity",
+    "sec",
+    "cosec",
+    "cot",
+    "trigonometric"
+   ]
+  },
+  {
+   "id": "ma-p5.2",
+   "name": "Radians, arcs and sectors",
+   "level": "subtopic",
+   "parent": "ma-p5",
+   "keywords": [
+    "radian",
+    "sector",
+    "arc length",
+    "small angle"
+   ]
+  },
+  {
+   "id": "ma-p6",
+   "name": "Exponentials and logarithms",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p6.1",
+   "name": "Exponential models and logs",
+   "level": "subtopic",
+   "parent": "ma-p6",
+   "keywords": [
+    "log",
+    "ln",
+    "exponential",
+    "e^",
+    "growth",
+    "decay"
+   ]
+  },
+  {
+   "id": "ma-p7",
+   "name": "Differentiation",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p7.1",
+   "name": "Rules and applications",
+   "level": "subtopic",
+   "parent": "ma-p7",
+   "keywords": [
+    "differentiat",
+    "dy/dx",
+    "stationary point",
+    "gradient function",
+    "rate of change",
+    "maximum",
+    "minimum",
+    "point of inflection",
+    "convex",
+    "first principles",
+    "tangent",
+    "normal"
+   ]
+  },
+  {
+   "id": "ma-p7.2",
+   "name": "Implicit and parametric",
+   "level": "subtopic",
+   "parent": "ma-p7",
+   "keywords": [
+    "implicit"
+   ]
+  },
+  {
+   "id": "ma-p8",
+   "name": "Integration",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p8.1",
+   "name": "Techniques",
+   "level": "subtopic",
+   "parent": "ma-p8",
+   "keywords": [
+    "integrat",
+    "substitution",
+    "by parts",
+    "area under",
+    "area bounded",
+    "trapezium rule",
+    "finite region"
+   ]
+  },
+  {
+   "id": "ma-p8.2",
+   "name": "Differential equations",
+   "level": "subtopic",
+   "parent": "ma-p8",
+   "keywords": [
+    "differential equation",
+    "general solution",
+    "separat"
+   ]
+  },
+  {
+   "id": "ma-p9",
+   "name": "Numerical methods",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p9.1",
+   "name": "Roots and iteration",
+   "level": "subtopic",
+   "parent": "ma-p9",
+   "keywords": [
+    "newton-raphson",
+    "iteration",
+    "iterative",
+    "root lies",
+    "change of sign",
+    "staircase",
+    "cobweb"
+   ]
+  },
+  {
+   "id": "ma-p10",
+   "name": "Vectors",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-p10.1",
+   "name": "Vectors in 2D and 3D",
+   "level": "subtopic",
+   "parent": "ma-p10",
+   "keywords": [
+    "vector",
+    "position vector",
+    "parallelogram",
+    "magnitude of"
+   ]
+  },
+  {
+   "id": "ma-s1",
+   "name": "Statistics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-s1.1",
+   "name": "Sampling and data",
+   "level": "subtopic",
+   "parent": "ma-s1",
+   "keywords": [
+    "sample",
+    "sampling",
+    "standard deviation",
+    "mean",
+    "outlier",
+    "histogram",
+    "box plot",
+    "large data set",
+    "interquartile"
+   ]
+  },
+  {
+   "id": "ma-s1.2",
+   "name": "Correlation and regression",
+   "level": "subtopic",
+   "parent": "ma-s1",
+   "keywords": [
+    "correlation",
+    "regression",
+    "product moment"
+   ]
+  },
+  {
+   "id": "ma-s1.3",
+   "name": "Probability",
+   "level": "subtopic",
+   "parent": "ma-s1",
+   "keywords": [
+    "probability",
+    "venn",
+    "independent",
+    "mutually exclusive",
+    "conditional",
+    "tree diagram"
+   ]
+  },
+  {
+   "id": "ma-s1.4",
+   "name": "Distributions and tests",
+   "level": "subtopic",
+   "parent": "ma-s1",
+   "keywords": [
+    "normal distribution",
+    "binomial distribution",
+    "hypothesis",
+    "significance",
+    "critical region",
+    "random variable"
+   ]
+  },
+  {
+   "id": "ma-m1",
+   "name": "Mechanics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ma-m1.1",
+   "name": "Kinematics",
+   "level": "subtopic",
+   "parent": "ma-m1",
+   "keywords": [
+    "velocity",
+    "acceleration",
+    "displacement",
+    "projectile",
+    "speed",
+    "particle moves",
+    "constant acceleration"
+   ]
+  },
+  {
+   "id": "ma-m1.2",
+   "name": "Forces and Newton's laws",
+   "level": "subtopic",
+   "parent": "ma-m1",
+   "keywords": [
+    "newton",
+    "friction",
+    "tension",
+    "pulley",
+    "resultant force",
+    "inclined plane",
+    "coefficient of friction",
+    "rough"
+   ]
+  },
+  {
+   "id": "ma-m1.3",
+   "name": "Moments",
+   "level": "subtopic",
+   "parent": "ma-m1",
+   "keywords": [
+    "moment",
+    "uniform rod",
+    "ladder",
+    "equilibrium",
+    "beam",
+    "plank"
+   ]
+  }
+ ]
+}
