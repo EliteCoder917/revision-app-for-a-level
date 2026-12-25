@@ -351,6 +351,8 @@ BATCH = re.sub(r'- "scheme":.*\n', "", SYSTEM).replace("a printed A-level exam q
 - Give every question in "questions", with "number" as given. For its figures, "image" counts only that question's own pictures, from 0.
 - Copy maths symbol by symbol: every letter, power, subscript, sign, bar and arrow. Vectors printed in bold are \mathbf{}.
 - Write a word that is printed in bold inside a sentence as **word**. Start each bullet point with "• " on its own line.
+- Leave out lines to write on and the bare numbers or words that only label them, such as 1 and 2, unless the wording needs them. In program code, show a gap to fill in as …….
+- Logic is written with \neg, \land, \lor, \veebar and \equiv. Karnaugh maps, truth tables, arrays and trace tables are tables, not figures.
 - When a table has the choices A to D in its rows, type the table and also give every option as its row's words."""
 ONE = {**SCHEMA["properties"]["parts"]["items"]["properties"]}; ONE.pop("scheme")
 BATCH_SCHEMA = {"type": "object", "properties": {"questions": {"type": "array", "items": {"type": "object", "properties": {"number": S, "intro": SCHEMA["properties"]["intro"], "parts": {"type": "array", "items": {"type": "object", "properties": ONE, "required": ["label", "intro", "marks", "answer"]}}, "unreadable": {"type": "boolean"}}, "required": ["number", "intro", "parts", "unreadable"]}}}, "required": ["questions"]}
@@ -365,7 +367,7 @@ def type_out(keys: list[str], limit: int, most: int = 5, only: list[str] | None 
     for qs in by.values():
         cur: list = []
         for x in qs:
-            if cur and (len(cur) >= most or sum(len(c[2]) for c in cur) + len(x[2]) > 9 or sum(c[1]["total"] for c in cur) + x[1]["total"] > 48): jobs.append(cur); cur = []
+            if cur and (len(cur) >= most or sum(len(c[2]) for c in cur) + len(x[2]) > 11 or sum(c[1]["total"] for c in cur) + x[1]["total"] > (80 if x[0].startswith("ocr") else 48)): jobs.append(cur); cur = []
             cur.append(x)
         if cur: jobs.append(cur)
     def work(js):

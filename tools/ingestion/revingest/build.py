@@ -116,7 +116,7 @@ def to_app(q: dict, qid: str, course: dict, topics, entries, sfor, source: str, 
     if not tp: q["flags"].add("no topic")
     return {"id": qid, "version": 1, "number": q["number"], "topics": tp, "difficulty": min(5, max(1, round(1 + 3 * pos + (q["total"] >= 6)))), "stimulus": stim, "parts": parts, "provenance": "pastPaper", "source": source, "reviewed": False}
 
-TYPED = {"edexcel-maths", "edexcel-physics"} # courses where every question is typed out from its page, not only the ones the reader was unsure about
+TYPED = {"edexcel-maths", "edexcel-physics", "ocr-computer-science"} # courses where every question is typed out from its page, not only the ones the reader was unsure about
 
 def build_paper(args) -> dict:
     key, paper, code, minutes, qp, ms = args; course = COURSES[key]; t0 = time.time()
