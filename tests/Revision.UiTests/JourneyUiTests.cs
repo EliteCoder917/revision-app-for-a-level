@@ -63,6 +63,42 @@ public class JourneyUiTests
             var body = p is "/auth/v1/signup" or "/auth/v1/token" or "/auth/v1/verify" ? """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"sam@example.com"}}""" : p.Contains("sync_records") ? "[]" : "{}"; return new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(body) };
         }
     }
+    /// <summary>A made-up project with one owner and two other accounts. It keeps track of who is approved.</summary>
+    sealed class Project(string role) : System.Net.Http.HttpMessageHandler
+    {
+        public readonly Dictionary<string, string> Status = new() { ["u1"] = "active", ["u2"] = "active", ["u3"] = "pending" }; public readonly List<string> Calls = []; bool _ai = true, _ask = true;
+        protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage r, CancellationToken ct)
+        {
+            var p = r.RequestUri!.AbsolutePath; var b = r.Content == null ? "" : await r.Content.ReadAsStringAsync(ct); var j = b == "" ? null : System.Text.Json.Nodes.JsonNode.Parse(b); Calls.Add(p.Split('/')[^1]);
+            if (p.Contains("admin_") && role != "owner") return new(System.Net.HttpStatusCode.Forbidden) { Content = new System.Net.Http.StringContent("{}") };
+            if (p.EndsWith("admin_set_member")) Status[(string)j!["p_user"]!] = (string)j["p_status"]!; if (p.EndsWith("admin_set_ai")) _ai = (bool)j!["p_enabled"]!; if (p.EndsWith("admin_set_approval")) _ask = (bool)j!["p_needed"]!; string B(bool x) => x ? "true" : "false";
+            string M(string id, string mail, string ro) => $"{{\"user_id\":\"{id}\",\"email\":\"{mail}\",\"role\":\"{ro}\",\"status\":\"{Status[id]}\",\"joined_at\":\"2026-12-24T10:00:00Z\",\"used_today\":3}}";
+            var body = p.StartsWith("/auth") ? """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"owner@example.com"}}""" : p.Contains("sync_records") ? "[]"
+                : p.EndsWith("my_usage") ? $"{{\"used\":0,\"limit\":{(Status["u1"] == "active" ? 150 : 0)},\"credit_micropence\":0,\"next_reset\":null,\"ai_enabled\":{B(_ai && Status["u1"] == "active")},\"topups_enabled\":false,\"lines\":[],\"status\":\"{Status["u1"]}\",\"role\":\"{role}\",\"waiting\":{(role == "owner" ? Status.Values.Count(x => x == "pending") : 0)}}}"
+                : p.EndsWith("admin_group") ? $"{{\"settings\":{{\"ai_enabled\":{B(_ai)},\"approval_needed\":{B(_ask)},\"daily_free_requests\":450}},\"used_today\":9,\"members\":[{M("u1", "owner@example.com", "owner")},{M("u2", "alex@example.com", "member")},{M("u3", "someone.with.a.really.long.address@example-college.ac.uk", "member")}]}}" : "null";
+            return new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(body) };
+        }
+    }
+    static (Revision.App.Services s, Revision.App.MainWindow w, ShellVM vm) LoggedIn(Project web)
+    {
+        var (s, w, vm) = Host.Open(Host.TempDir(), c: new Services.AppConfig { SupabaseUrl = "https://x.supabase.co", SupabaseAnonKey = new string('k', 30) }, http: new System.Net.Http.HttpClient(web)); void Press(string text) { Host.Click(Host.All<Button>(w).First(b => b.IsVisible && b.Content as string == text)); Host.Pump(60); }
+        Press("Log in"); ((WelcomeVM)vm.Page!).Email = "owner@example.com"; Host.All<PasswordBox>(w).First(b => b.IsVisible).Password = "long-enough-1"; Press("Log in"); Host.Pump(150); Assert.IsNotType<WelcomeVM>(vm.Page); return (s, w, vm);
+    }
+    [Fact]
+    public void The_owner_approves_people_for_free_AI_marking_in_the_app() => Host.Run(() =>
+    {
+        var web = new Project("owner"); var (s, w, vm) = LoggedIn(web); void Press(string name) { Host.Click(Host.All<Button>(w).First(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b) == name)); Host.Pump(150); }
+        Assert.Equal("Admin (1 waiting)", vm.Nav.Single(n => n.Name == "Admin").Label); Host.Click(Host.Id<Button>(w, "nav-Admin")); Host.Pump(150); var t = Host.Texts(w); Assert.Contains("1 person is waiting for approval. 3 accounts in total. 9 of 450", t); Assert.Contains("alex@example.com", t); Host.Shot(w, "56-admin");
+        Press("Approve someone.with.a.really.long.address@example-college.ac.uk"); Assert.Equal("active", web.Status["u3"]); Assert.Equal("Admin", vm.Nav.Single(n => n.Name == "Admin").Label); Assert.Contains("now has free AI marking", Host.Texts(w)); Press("Stop free AI for alex@example.com"); Assert.Equal("removed", web.Status["u2"]); Assert.Equal("active", web.Status["u1"]);
+        Assert.DoesNotContain(Host.All<Button>(w), b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b).EndsWith("for owner@example.com")); var box = Host.All<CheckBox>(w).First(c => c.IsVisible && c.Content as string == "New accounts wait for my approval"); Assert.True(box.IsChecked); Host.Click(box); Host.Pump(150); Assert.Contains("admin_set_approval", web.Calls); Assert.False(((AdminVM)vm.Page!).ApprovalOn); Host.Shot(w, "57-admin-after");
+        vm.SwitchProfile(); Assert.DoesNotContain(vm.Nav, n => n.Name == "Admin"); Host.Close(s, w);
+    });
+    [Fact]
+    public void Nobody_else_sees_the_admin_page_and_waiting_accounts_are_told() => Host.Run(() =>
+    {
+        var web = new Project("member"); web.Status["u1"] = "pending"; var (s, w, vm) = LoggedIn(web); Assert.DoesNotContain(vm.Nav, n => n.Name == "Admin"); vm.Open("Account"); Host.Pump(150); Assert.DoesNotContain(vm.Nav, n => n.Name == "Admin"); Assert.Contains("Waiting for approval", Host.Texts(w)); Host.Shot(w, "58-account-waiting");
+        vm.Go(new AdminVM(vm)); Host.Pump(150); Assert.Empty(((AdminVM)vm.Page!).People); Assert.False(((AdminVM)vm.Page!).Ready); Host.Close(s, w); // even opened directly, the server gives nothing away
+    });
     [Fact] // types into the boxes on screen, exactly as a person does
     public void Passwords_typed_on_screen_reach_the_account_service() => Host.Run(() =>
     {

@@ -16,7 +16,7 @@ public abstract partial class PageVM(ShellVM shell) : ObservableObject
     /// <summary>Called before leaving; saves anything pending.</summary>
     public virtual void Leave() { }
 }
-public sealed partial class NavItem(string name, Func<PageVM> make, bool course) : ObservableObject { public string Name { get; } = name; public Func<PageVM> Make { get; } = make; public bool NeedsCourse { get; } = course; [ObservableProperty] public partial bool Selected { get; set; } }
+public sealed partial class NavItem(string name, Func<PageVM> make, bool course) : ObservableObject { public string Name { get; } = name; public Func<PageVM> Make { get; } = make; public bool NeedsCourse { get; } = course; [ObservableProperty] public partial string Label { get; set; } = name; [ObservableProperty] public partial bool Selected { get; set; } }
 
 public sealed partial class ShellVM : ObservableObject
 {
@@ -33,7 +33,7 @@ public sealed partial class ShellVM : ObservableObject
     [ObservableProperty] public partial bool UpdateReady { get; set; }
     [ObservableProperty] public partial bool UpdateBusy { get; set; }
     [ObservableProperty] public partial int UpdateProgress { get; set; }
-    public ObservableCollection<StudentCourse> Courses { get; } = []; public List<NavItem> Nav { get; } readonly Stack<PageVM> _back = new(); CancellationTokenSource? _dl;
+    public ObservableCollection<StudentCourse> Courses { get; } = []; public ObservableCollection<NavItem> Nav { get; } readonly Stack<PageVM> _back = new(); CancellationTokenSource? _dl;
 
     public ShellVM(Services s)
     {
@@ -50,11 +50,18 @@ public sealed partial class ShellVM : ObservableObject
     }
     public void SignIn(Profile p)
     {
-        S.Profile = p; ProfileName = p.Name; S.Store.SetSetting("app", "last-profile", p.Id); SignedIn = true; SyncText = p.CloudUser == null ? "Saved on this PC" : "Syncing…"; RefreshCourses(); if (Courses.Count == 0) Go(new CoursesVM(this) { FirstRun = true }); else Open("Home"); _sync.Start(); _ = SyncNow(true);
+        S.Profile = p; ProfileName = p.Name; S.Store.SetSetting("app", "last-profile", p.Id); SignedIn = true; SyncText = p.CloudUser == null ? "Saved on this PC" : "Syncing…"; ShowAdmin(false); _ = CheckRole(); RefreshCourses(); if (Courses.Count == 0) Go(new CoursesVM(this) { FirstRun = true }); else Open("Home"); _sync.Start(); _ = SyncNow(true);
     }
     public void RefreshCourses() { var keep = Course?.Id ?? S.Store.Setting(S.Profile!.Id, "course"); Courses.Clear(); foreach (var c in S.Store.Courses(S.Profile!.Id)) Courses.Add(c); Course = Courses.FirstOrDefault(c => c.Id == keep) ?? Courses.FirstOrDefault(); }
     partial void OnCourseChanged(StudentCourse? value) { if (value == null || S.Profile == null) return; S.Store.SetSetting(S.Profile.Id, "course", value.Id); if (Page is PageVM p and not (WelcomeVM or SessionVM or CoursesVM)) p.Load(); }
-    public void SwitchProfile() { (Page as PageVM)?.Leave(); _sync.Stop(); S.Profile = null; SignedIn = false; Course = null; Courses.Clear(); _back.Clear(); Focused = false; Page = new WelcomeVM(this); }
+    /// <summary>The Admin page is only listed for the owner, and the server checks again on every request.</summary>
+    public void ShowAdmin(bool on, int waiting = 0)
+    {
+        var n = Nav.FirstOrDefault(x => x.Name == "Admin"); if (!on) { if (n != null) Nav.Remove(n); return; }
+        if (n == null) Nav.Insert(Nav.IndexOf(Nav.First(x => x.Name == "Account")), n = new("Admin", () => new AdminVM(this), false)); n.Label = waiting > 0 ? $"Admin ({waiting} waiting)" : "Admin";
+    }
+    async Task CheckRole() { var p = S.Profile; if (p?.CloudUser == null || S.Cloud.Current?.UserId != p.CloudUser) return; try { var u = await S.Cloud.Usage(); if (S.Profile?.Id == p.Id) ShowAdmin(u.Role == "owner", u.Waiting); } catch (AuthException) { } }
+    public void SwitchProfile() { ShowAdmin(false); (Page as PageVM)?.Leave(); _sync.Stop(); S.Profile = null; SignedIn = false; Course = null; Courses.Clear(); _back.Clear(); Focused = false; Page = new WelcomeVM(this); }
 
     public void Open(string name) { var n = Nav.First(x => x.Name == name); if (n.NeedsCourse && Course == null) { Open("Subjects"); return; } _back.Clear(); foreach (var x in Nav) x.Selected = x == n; Show(n.Make()); }
     [RelayCommand] void Navigate(NavItem n) => Open(n.Name);
@@ -64,7 +71,7 @@ public sealed partial class ShellVM : ObservableObject
     public bool CanGoBack => _back.Count > 0;
     [RelayCommand] void ToggleNav() => NavOpen = !NavOpen;
 
-    [RelayCommand] Task Sync() => SyncNow(true);
+    [RelayCommand] async Task Sync() { await SyncNow(true); await CheckRole(); }
     public async Task SyncNow(bool force)
     {
         if (_syncing || S.Profile is not { CloudUser: { } u } p || S.Cloud.Current?.UserId != u) return; if (!force && S.Store.PendingSync(p.Id) == 0 && DateTime.UtcNow.Second > 20) return; if (!force && _failures > 0 && Random.Shared.Next(1 << Math.Min(_failures, 5)) != 0) return; _syncing = true;

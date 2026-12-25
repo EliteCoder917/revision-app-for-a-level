@@ -78,11 +78,38 @@ public sealed partial class GenerateVM(ShellVM s) : PageVM(s)
 
 public sealed partial class AccountVM(ShellVM s) : PageVM(s)
 {
-    [ObservableProperty] public partial string Who { get; set; } = ""; [ObservableProperty] public partial string Detail { get; set; } = ""; [ObservableProperty] public partial UsageInfo? Usage { get; set; } [ObservableProperty] public partial string UsageText { get; set; } = ""; [ObservableProperty] public partial string Reset { get; set; } = ""; [ObservableProperty] public partial bool HasUsage { get; set; }
+    [ObservableProperty] public partial string Who { get; set; } = ""; [ObservableProperty] public partial string Detail { get; set; } = ""; [ObservableProperty] public partial UsageInfo? Usage { get; set; } [ObservableProperty] public partial string UsageText { get; set; } = ""; [ObservableProperty] public partial string Reset { get; set; } = ""; [ObservableProperty] public partial bool HasUsage { get; set; } [ObservableProperty] public partial bool HasLines { get; set; }
     public bool Linked => S.Profile?.CloudUser != null; public bool LoggedIn => S.Cloud.Current != null; public bool CanLogIn => S.Cloud.Configured && !LoggedIn;
     public override void Load() { Title = "Account"; var p = S.Profile!; Who = p.Name; Detail = !S.Cloud.Configured ? "Accounts aren't set up for this copy of the app. Everything is saved on this PC." : p.CloudUser == null ? "This profile is only on this PC. Create an account to use your work on another computer." : LoggedIn ? $"Logged in as {p.Email}." : $"Logged out of {p.Email}. New work is saved here until you log in."; foreach (var n in new[] { nameof(Linked), nameof(LoggedIn), nameof(CanLogIn) }) OnPropertyChanged(n); HasUsage = false; if (LoggedIn) _ = LoadUsage(); }
-    async Task LoadUsage() { try { var u = await S.Cloud.Usage(); Usage = u; HasUsage = true; UsageText = u.AiEnabled ? $"{Math.Max(0, u.Limit - u.Used)} of {u.Limit} free AI marks left today" : "AI marking is switched off at the moment. You can still mark your own answers against the scheme."; Reset = u.AiEnabled && u.Reset is { } r ? $"Resets on {r.ToLocalTime():ddd d MMM 'at' HH:mm}. Google's free limit is shared equally between everyone using the app, so your number can change. It never costs anything. Turn on AI marking in Settings." : ""; } catch (AuthException e) { UsageText = e.Message; } }
+    async Task LoadUsage() { try { var u = await S.Cloud.Usage(); Usage = u; HasUsage = true; HasLines = u.Lines.Count > 0; Shell.ShowAdmin(u.Role == "owner", u.Waiting); UsageText = u.Status == "pending" ? "Waiting for approval. The app's owner has to approve your account before you get free AI marking. Everything else works now, and you can mark your own answers against the scheme." : u.Status == "removed" ? "Free AI marking isn't switched on for your account. You can still mark your own answers against the scheme." : u.AiEnabled ? $"{Math.Max(0, u.Limit - u.Used)} of {u.Limit} free AI marks left today" : "AI marking is switched off at the moment. You can still mark your own answers against the scheme."; Reset = u.AiEnabled && u.Reset is { } r ? $"Resets on {r.ToLocalTime():ddd d MMM 'at' HH:mm}. Google's free limit is shared equally between everyone using the app, so your number can change. It never costs anything. Turn on AI marking in Settings." : ""; } catch (AuthException e) { UsageText = e.Message; } }
     [RelayCommand] void LogIn() => Shell.SwitchProfile(); [RelayCommand] async Task LogOut() { await Shell.SyncNow(true); int n = St.PendingSync(Pid); if (n > 0 && System.Windows.MessageBox.Show($"{n} changes haven't synced yet. They stay on this PC and will sync next time you log in. Log out?", "Log out", System.Windows.MessageBoxButton.OKCancel) != System.Windows.MessageBoxResult.OK) return; await S.Cloud.SignOut(); Shell.SwitchProfile(); } [RelayCommand] void Switch() => Shell.SwitchProfile();
+}
+
+/// <summary>One account in the owner's list.</summary>
+public sealed partial class PersonVM(Person p, Func<PersonVM, bool, Task> set) : ObservableObject
+{
+    public Person P { get; } = p; public string Email => P.Email; public bool Owner => P.Role == "owner"; public bool Waiting => P.Status == "pending"; public bool CanApprove => !Owner && P.Status != "active"; public bool CanStop => !Owner && P.Status == "active"; public bool CanDecline => Waiting;
+    public string State => Owner ? "You" : P.Status switch { "active" => "Approved", "pending" => "Waiting for approval", _ => "No free AI" }; public string Detail => $"{State}. Joined {P.Joined.ToLocalTime():d MMM yyyy}." + (P.Status == "active" ? $" {P.UsedToday} AI mark{(P.UsedToday == 1 ? "" : "s")} used today." : "");
+    [RelayCommand] Task Approve() => set(this, true); [RelayCommand] Task Stop() => set(this, false);
+}
+
+public sealed partial class AdminVM(ShellVM s) : PageVM(s)
+{
+    public System.Collections.ObjectModel.ObservableCollection<PersonVM> People { get; } = []; [ObservableProperty] public partial string Summary { get; set; } = ""; [ObservableProperty] public partial bool Ready { get; set; } [ObservableProperty] public partial bool Busy { get; set; } [ObservableProperty] public partial bool AiOn { get; set; } [ObservableProperty] public partial bool ApprovalOn { get; set; } [ObservableProperty] public partial bool HasApproval { get; set; } bool _on;
+    public override void Load() { Title = "Admin"; _ = Refresh(); }
+    [RelayCommand] public async Task Refresh()
+    {
+        Busy = true; try
+        {
+            var a = await S.Cloud.Admin(); _on = false; People.Clear(); foreach (var p in a.People.OrderBy(p => p.Status == "pending" ? 0 : p.Role == "owner" ? 1 : p.Status == "active" ? 2 : 3)) People.Add(new(p, Set)); AiOn = a.AiEnabled; HasApproval = a.ApprovalNeeded != null; ApprovalOn = a.ApprovalNeeded == true; _on = true; Ready = true; int w = a.People.Count(p => p.Status == "pending"), n = a.People.Count;
+            Summary = (w == 0 ? "Nobody is waiting for approval." : w == 1 ? "1 person is waiting for approval." : $"{w} people are waiting for approval.") + $" {n} account{(n == 1 ? "" : "s")} in total." + (a.UsedToday is { } u ? $" {u} of {a.DailyRequests} free AI marks used today, by everyone together." : ""); Shell.ShowAdmin(true, w);
+        }
+        catch (AuthException e) { Message = e.Message; } finally { Busy = false; }
+    }
+    async Task Set(PersonVM p, bool yes) => await Do(() => S.Cloud.Approve(p.P.Id, yes), yes ? $"{p.Email} now has free AI marking." : p.Waiting ? $"{p.Email} won't get free AI marking. Their account still works." : $"Free AI marking is off for {p.Email}. Their account and saved work still work.");
+    async Task Do(Func<Task> f, string done) { if (Busy) return; Busy = true; try { await f(); Message = done; } catch (AuthException e) { Message = e.Message; } finally { Busy = false; } await Refresh(); }
+    partial void OnAiOnChanged(bool value) { if (_on) _ = Do(() => S.Cloud.SetAi(value), value ? "AI marking is on for everyone you've approved." : "AI marking is off for everyone."); }
+    partial void OnApprovalOnChanged(bool value) { if (_on) _ = Do(() => S.Cloud.SetApprovalNeeded(value), value ? "New accounts now wait for your approval." : "New accounts now get free AI marking straight away."); }
 }
 
 public sealed partial class SettingsVM(ShellVM s) : PageVM(s)

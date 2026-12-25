@@ -10,7 +10,10 @@ namespace Revision.Services;
 public enum AuthError { None, Invalid, NotVerified, BadCode, WeakPassword, RateLimited, Offline, NotConfigured, Other }
 public sealed class AuthException(AuthError e, string m) : Exception(m) { public AuthError Error { get; } = e; }
 public sealed class AuthSession { public string AccessToken { get; set; } = ""; public string RefreshToken { get; set; } = ""; public DateTime Expires { get; set; } public string UserId { get; set; } = ""; public string Email { get; set; } = ""; }
-public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines, string Status = "active", string Role = "member");
+public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines, string Status = "active", string Role = "member", int Waiting = 0);
+public sealed record Person(string Id, string Email, string Role, string Status, DateTime Joined, int UsedToday);
+/// <summary>What the owner sees. ApprovalNeeded is null when the server is older than the approval setting.</summary>
+public sealed record AdminInfo(bool AiEnabled, bool? ApprovalNeeded, int DailyRequests, int? UsedToday, List<Person> People);
 public sealed record UsageLine(DateTime At, string Operation, string Model, string Status, int Units, double Pence);
 
 /// <summary>Supabase Auth, sync and usage over HTTPS. Tokens and passwords are never written to logs.</summary>
@@ -100,6 +103,17 @@ public sealed partial class CloudClient(HttpClient http, AppConfig cfg, ICredent
     public async Task<UsageInfo> Usage(CancellationToken ct = default)
     {
         var t = await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in to see your AI requests."); var j = (await Send(HttpMethod.Post, "/rest/v1/rpc/my_usage", new { }, t, ct))!;
-        return new((int)j["used"]!, (int)j["limit"]!, 0, (int)Math.Floor((double)j["credit_micropence"]! / 1_000_000), j["next_reset"] is { } r ? DateTimeOffset.Parse((string)r!) : null, (bool)j["ai_enabled"]!, (bool)j["topups_enabled"]!, j["lines"]!.AsArray().Select(l => new UsageLine(Database.Time((string)l!["at"]!), (string)l["operation"]!, (string?)l["model"] ?? "", (string)l["status"]!, (int)l["units"]!, (double)l["cost_micropence"]! / 1_000_000)).ToList(), (string?)j["status"] ?? "pending", (string?)j["role"] ?? "member");
+        return new((int)j["used"]!, (int)j["limit"]!, 0, (int)Math.Floor((double)j["credit_micropence"]! / 1_000_000), j["next_reset"] is { } r ? DateTimeOffset.Parse((string)r!) : null, (bool)j["ai_enabled"]!, (bool)j["topups_enabled"]!, j["lines"]!.AsArray().Select(l => new UsageLine(Database.Time((string)l!["at"]!), (string)l["operation"]!, (string?)l["model"] ?? "", (string)l["status"]!, (int)l["units"]!, (double)l["cost_micropence"]! / 1_000_000)).ToList(), (string?)j["status"] ?? "pending", (string?)j["role"] ?? "member", (int?)j["waiting"] ?? 0);
     }
+
+    // ---------- owner only: the server refuses everyone else ----------
+    async Task<JsonNode?> Rpc(string name, object args, CancellationToken ct) => await Send(HttpMethod.Post, "/rest/v1/rpc/" + name, args, await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in to manage accounts."), ct);
+    public async Task<AdminInfo> Admin(CancellationToken ct = default)
+    {
+        var j = (await Rpc("admin_group", new { }, ct))!; var s = j["settings"]!;
+        return new((bool)s["ai_enabled"]!, (bool?)s["approval_needed"], (int?)s["daily_free_requests"] ?? 0, (int?)j["used_today"], j["members"]!.AsArray().Select(m => new Person((string)m!["user_id"]!, (string?)m["email"] ?? "", (string)m["role"]!, (string)m["status"]!, Database.Time((string)m["joined_at"]!), (int?)m["used_today"] ?? 0)).ToList());
+    }
+    public Task Approve(string user, bool yes, CancellationToken ct = default) => Rpc("admin_set_member", new { p_user = user, p_status = yes ? "active" : "removed" }, ct);
+    public Task SetAi(bool on, CancellationToken ct = default) => Rpc("admin_set_ai", new { p_enabled = on }, ct);
+    public Task SetApprovalNeeded(bool on, CancellationToken ct = default) => Rpc("admin_set_approval", new { p_needed = on }, ct);
 }

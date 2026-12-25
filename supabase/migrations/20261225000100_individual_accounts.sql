@@ -11,7 +11,9 @@ update public.daily_snapshots set next_reset = ((day + 1) + time '00:00') at tim
 -- Everyone is active from the start. The first account is the owner.
 alter table public.members add column if not exists last_active timestamptz not null default now();
 alter table public.members alter column status set default 'active';
-update public.members set status = 'active' where status = 'pending';
+do $$ begin -- once the owner approves people, pasting the setup again must not let everyone in
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'app_settings' and column_name = 'approval_needed') then update public.members set status = 'active' where status = 'pending'; end if;
+end $$;
 create or replace function private.on_verified() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.email_confirmed_at is null then return new; end if;

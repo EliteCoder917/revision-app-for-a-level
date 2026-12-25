@@ -11,7 +11,7 @@ About 15 minutes. The app works without this, so do it only when you want accoun
    To check addresses instead, keep it on, set the code length to 6, and paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password* under **Authentication > Emails**. The app needs the `{{ .Token }}` code, not a link.
 4. **Add an email sender (optional).** You only need one for email codes and **Forgot password**. Supabase's built-in sender only emails your own team, a few times an hour. Without one, nobody can reset a forgotten password in the app.
 5. **Connect the app.** Copy the project URL and the **publishable** (anon) key into `src/Revision.App/appsettings.json`, then build again. This key is meant to be public. Never put the secret or service-role key in the app: it refuses to start if you do.
-6. **Create your account first**, before sharing the app. The first account becomes the owner. Everyone else can sign up and start straight away.
+6. **Create your account first**, before sharing the app. The first account becomes the owner. Everyone else can sign up, revise and sync straight away, but free AI marking waits for your approval.
 
 Accounts and sync now work. The steps below are only for AI marking.
 
@@ -34,6 +34,16 @@ Your Gemini key stays on the server, so nobody needs their own. Everyone using i
 To switch Gemini off, set `ALLOW_GEMINI=false`, or run `update app_settings set allow_gemini = false;`. Either one is enough.
 
 If you only want AI marking for yourself, you don't need any of this. Paste your key into the app's Settings instead.
+
+## Approving people
+
+The owner's account has an extra **Admin** page in the app. Nobody else sees it, and the server refuses its requests from anyone else.
+
+- **Approve** or **Decline** each new account, or **Stop free AI** for one you approved. Their account and saved work carry on either way.
+- Turn AI marking on or off for everyone.
+- Turn off **New accounts wait for my approval** to let everyone in straight away.
+
+If you set your project up before 26 December 2026, run `supabase/migrations/20261226000100_owner_approval.sql` once in the SQL editor. Accounts that already exist keep what they have.
 
 ## AI marking from your own PC instead
 
