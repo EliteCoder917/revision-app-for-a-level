@@ -11,7 +11,7 @@ public enum AuthError { None, Invalid, NotVerified, BadCode, WeakPassword, RateL
 public sealed class AuthException(AuthError e, string m) : Exception(m) { public AuthError Error { get; } = e; }
 public sealed class AuthSession { public string AccessToken { get; set; } = ""; public string RefreshToken { get; set; } = ""; public DateTime Expires { get; set; } public string UserId { get; set; } = ""; public string Email { get; set; } = ""; }
 public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines, string Status = "active", string Role = "member");
-public sealed record GroupMember(string UserId, string Email, string Role, string Status, int CreditPence = 0) { public string Credit => CreditPence > 0 ? $"£{CreditPence / 100.0:0.00} credit" : ""; }
+public sealed record GroupMember(string UserId, string Email, string Role, string Status, int CreditPence = 0) { public string Access => Status switch { "pending" => "pays for own use", "active" => "gets free requests", _ => Status }; public string Credit => CreditPence > 0 ? $"£{CreditPence / 100.0:0.00} credit" : ""; }
 public sealed record GroupInfo(int Budget, bool AiEnabled, string Provider, List<GroupMember> Members);
 public sealed record OnlinePack(string Id, string Version, string Title, string Path, string Sha, long Bytes, string Licence);
 public sealed record UsageLine(DateTime At, string Operation, string Model, string Status, int Units, double Pence);

@@ -4,7 +4,7 @@ export type Db = { rpc(name: string, args: Record<string, unknown>): Promise<any
 export type Out = { status: number; body: Record<string, unknown>; retryAfter?: number };
 const refuse: Record<string, [number, string]> = {
   not_member: [403, "The group owner needs to approve this account."], provider_disabled: [503, "AI is switched off for this group."], gemini_disabled: [403, "Gemini is switched off for this group."],
-  in_progress: [429, "This request is already running."], rate_limited: [429, "Too many requests. Wait a minute."], out_of_allowance: [402, "No requests left today."], spending_limit: [402, "The free requests for this month have run out."], out_of_credit: [402, "Your own credit has run out."],
+  in_progress: [429, "This request is already running."], rate_limited: [429, "Too many requests. Wait a minute."], out_of_allowance: [402, "No requests left today."], spending_limit: [402, "The free requests for this month have run out."], payment_required: [402, "This account pays for its own AI use. Add credit first."], out_of_credit: [402, "Your own credit has run out."],
 };
 
 export async function handle(user: string, input: any, db: Db, env: Env, f: typeof fetch = fetch): Promise<Out> {
