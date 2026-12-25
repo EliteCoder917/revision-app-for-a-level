@@ -5,19 +5,23 @@ using System.Windows.Data;
 using System.Windows.Media;
 namespace Revision.App.Controls;
 
-/// <summary>Copies a password box into its view model without keeping it in a dependency property.</summary>
-public static class Secret
-{
-    public static readonly DependencyProperty NameProperty = DependencyProperty.RegisterAttached("Name", typeof(string), typeof(Secret), new PropertyMetadata(null, (d, e) => { if (d is PasswordBox p) p.PasswordChanged += (_, _) => Set(p, p.Password); else if (d is TextBox t) t.TextChanged += (_, _) => Set(t, t.Text); }));
-    static void Set(FrameworkElement f, string v) { if (f.IsVisible && f.DataContext is { } vm) vm.GetType().GetProperty(GetName(f))?.SetValue(vm, v); }
-    public static string GetName(DependencyObject d) => (string)d.GetValue(NameProperty); public static void SetName(DependencyObject d, string v) => d.SetValue(NameProperty, v);
-}
-/// <summary>Password entry with a show/hide button.</summary>
+/// <summary>Password entry with a show/hide button. What's typed goes straight to the view model property named by <see cref="Target"/>.</summary>
 public sealed class PasswordField : DockPanel
 {
-    public static readonly DependencyProperty TargetProperty = DependencyProperty.Register(nameof(Target), typeof(string), typeof(PasswordField), new PropertyMetadata("Password", (d, _) => ((PasswordField)d).Wire())); public string Target { get => (string)GetValue(TargetProperty); set => SetValue(TargetProperty, value); } public string Label { get; set; } = "Password"; readonly PasswordBox _p = new() { FontSize = 15, MinHeight = 34 }; readonly TextBox _t = new() { FontSize = 15, MinHeight = 34, Visibility = Visibility.Collapsed }; bool _wired;
-    public PasswordField() { var b = new Button { Content = "Show", MinWidth = 62, Margin = new Thickness(6, 0, 0, 0) }; b.SetResourceReference(StyleProperty, "Quiet"); SetDock(b, Dock.Right); Children.Add(b); var g = new Grid(); g.Children.Add(_p); g.Children.Add(_t); Children.Add(g); b.Click += (_, _) => { bool show = _t.Visibility != Visibility.Visible; if (show) _t.Text = _p.Password; else _p.Password = _t.Text; _t.Visibility = show ? Visibility.Visible : Visibility.Collapsed; _p.Visibility = show ? Visibility.Collapsed : Visibility.Visible; b.Content = show ? "Hide" : "Show"; }; Loaded += (_, _) => { Wire(); _p.Named(Label); _t.Named(Label); b.Named("Show or hide " + Label.ToLowerInvariant()); }; }
-    void Wire() { if (_wired) return; _wired = true; Loaded += (_, _) => { if (Secret.GetName(_p) == null) { Secret.SetName(_p, Target); Secret.SetName(_t, Target); } }; }
+    public string Target { get; set; } = "Password"; public string Label { get; set; } = "Password";
+    readonly PasswordBox _p = new() { FontSize = 15, MinHeight = 34 }; readonly TextBox _t = new() { FontSize = 15, MinHeight = 34, Visibility = Visibility.Collapsed };
+    public PasswordField()
+    {
+        var b = new Button { Content = "Show", MinWidth = 62, Margin = new Thickness(6, 0, 0, 0) }; b.SetResourceReference(StyleProperty, "Quiet"); SetDock(b, Dock.Right); Children.Add(b); var g = new Grid(); g.Children.Add(_p); g.Children.Add(_t); Children.Add(g);
+        b.Click += (_, _) => { bool show = _t.Visibility != Visibility.Visible; if (show) _t.Text = _p.Password; else _p.Password = _t.Text; _t.Visibility = show ? Visibility.Visible : Visibility.Collapsed; _p.Visibility = show ? Visibility.Collapsed : Visibility.Visible; b.Content = show ? "Hide" : "Show"; };
+        _p.PasswordChanged += (_, _) => Send(); _t.TextChanged += (_, _) => Send(); IsVisibleChanged += (_, _) => Send(); // several screens share one property, so only the box on screen counts
+        Loaded += (_, _) => { _p.Named(Label); _t.Named(Label); b.Named("Show or hide " + Label.ToLowerInvariant()); };
+    }
+    void Send()
+    {
+        if (!IsVisible || DataContext is not { } vm) return; var to = vm.GetType().GetProperty(Target) ?? throw new InvalidOperationException($"{vm.GetType().Name} has no {Target} property.");
+        to.SetValue(vm, _t.Visibility == Visibility.Visible ? _t.Text : _p.Password);
+    }
 }
 public sealed class Show : IValueConverter
 {

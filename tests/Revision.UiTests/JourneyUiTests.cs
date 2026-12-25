@@ -54,4 +54,24 @@ public class JourneyUiTests
         set.RemoveKeyCommand.Execute(null); Assert.Null(s.GeminiKey); Assert.False(s.Provider()!.Configured);
         vm.Open("Account"); Host.Pump(); var acc = (AccountVM)vm.Page!; acc.Members.Add(new("1", "owner@example.com", "owner", "active")); acc.Members.Add(new("2", "friend@example.com", "member", "active")); acc.Members.Add(new("3", "guest@example.com", "member", "pending")); acc.IsAdmin = true; acc.Payer = acc.Members[1]; acc.Paid = "20"; acc.PaidRef = "Bank transfer 25 Dec"; Host.Pump(); Host.Shot(w, "53-account-group"); bool Paying() => Host.All<Button>(w).Any(b => b.IsVisible && b.Content as string == "Add credit"); Assert.False(Paying()); acc.ShowCredit = true; Host.Pump(); Assert.True(Paying()); // nothing about paying shows until top-ups are switched on
     });
+
+    sealed class Accounts : System.Net.Http.HttpMessageHandler
+    {
+        public readonly List<(string path, string password)> Sent = [];
+        protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage r, CancellationToken ct)
+        {
+            var p = r.RequestUri!.AbsolutePath; var b = r.Content == null ? "" : await r.Content.ReadAsStringAsync(ct); if (p.StartsWith("/auth") && b.Contains("\"password\"")) Sent.Add((p, (string)System.Text.Json.Nodes.JsonNode.Parse(b)!["password"]!));
+            var body = p is "/auth/v1/signup" or "/auth/v1/token" or "/auth/v1/verify" ? """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1","email":"sam@example.com"}}""" : p.Contains("sync_records") ? "[]" : "{}"; return new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(body) };
+        }
+    }
+    [Fact] // types into the boxes on screen, exactly as a person does
+    public void Passwords_typed_on_screen_reach_the_account_service() => Host.Run(() =>
+    {
+        var web = new Accounts(); var (s, w, vm) = Host.Open(Host.TempDir(), c: new Services.AppConfig { SupabaseUrl = "https://x.supabase.co", SupabaseAnonKey = new string('k', 30) }, http: new System.Net.Http.HttpClient(web)); WelcomeVM V() => (WelcomeVM)vm.Page!;
+        void Press(string text) { Host.Click(Host.All<Button>(w).First(b => b.IsVisible && b.Content as string == text)); Host.Pump(60); } List<PasswordBox> Boxes() => Host.All<PasswordBox>(w).Where(b => b.IsVisible).ToList();
+        Press("Create account"); V().Email = "sam@example.com"; Assert.Equal(2, Boxes().Count); Boxes()[0].Password = "short-1"; Boxes()[1].Password = "short-1"; Press("Create account"); Assert.Contains("at least 10", V().Message); Assert.Empty(web.Sent);
+        Boxes()[0].Password = "long-enough-1"; Press("Create account"); Assert.Contains("don't match", V().Message); Boxes()[1].Password = "long-enough-1"; Host.Shot(w, "54-create-account"); Press("Create account"); Assert.Equal(("/auth/v1/signup", "long-enough-1"), web.Sent.Single()); Assert.IsNotType<WelcomeVM>(vm.Page); Assert.Equal("u1", s.Profile!.CloudUser);
+        vm.SwitchProfile(); Host.Pump(); Press("Log in"); V().Email = "sam@example.com"; Assert.Single(Boxes()); Press("Show"); Host.All<TextBox>(w).Last(t => t.IsVisible && System.Windows.Automation.AutomationProperties.GetName(t) == "Password").Text = "typed-while-shown-2"; Host.Pump(); Press("Log in"); Assert.Equal(("/auth/v1/token", "typed-while-shown-2"), web.Sent.Last());
+        vm.SwitchProfile(); Host.Pump(); Press("Log in"); Press("Forgot password"); V().Email = "sam@example.com"; Press("Send code"); V().Code = "123456"; Press("Check code"); Assert.Equal(2, Boxes().Count); Boxes()[0].Password = "brand-new-pass-3"; Boxes()[1].Password = "brand-new-pass-3"; Press("Change password"); Assert.Equal(("/auth/v1/user", "brand-new-pass-3"), web.Sent.Last());
+    });
 }
