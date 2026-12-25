@@ -11,7 +11,7 @@ def export(key: str, boundaries: list[dict], out: Path = OUT) -> dict:
     mine = [b for b in boundaries if b["board"] == c["board"] and b["specification"] == c["spec"]]
     for f in sorted((WORK / key).glob("*.json")):
         r = json.loads(f.read_text("utf-8")); use = [x.get("rebuilt") or (x["q"] if x["state"] in ("auto", "approved") else x["printed"]) for x in r["questions"] if x["state"] in ("auto", "approved") or x["state"] == "review" and x.get("printed")]; wait = [x["q"]["number"] for x in r["questions"] if x["state"] == "review" and not x.get("printed")]; held += sum(bool(q.get("asPrinted")) for q in use)
-        if saved(key, r): had = typed(key, r); use = [dress(key, r, q, had) for q in use]
+        had = typed(key, r); use = [dress(key, r, q, had) for q in use]
         if key in TYPED: shown += official(key, r, use)
         bad = [q["id"] + p["label"] for q in use for p in question_leaves(q) if p["response"]["type"] == "single" and not (p.get("scheme") or {}).get("choices")]
         for q in use: # without an official answer it can't be marked as multiple choice, so it's answered by writing the letter

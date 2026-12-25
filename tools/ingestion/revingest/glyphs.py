@@ -73,3 +73,12 @@ def read(page, font: str, ch: str, x: float, base: float, width: float, size: fl
         elif first in "()" and score[first] > 0.78 and score[first] - max((v for k, v in score.items() if k not in (first, "[" if first == "(" else "]")), default=0) > 0.02: got = first # brackets are often squeezed to fit
     if got == "\ufffd" and ch in "°±×÷": got = ch # these codes are only ever used for themselves
     cache[key] = got; return got
+
+
+# Cambria Math is saved in a way that loses letters: "ut" comes out as "uuuu". The number of each drawn glyph still says which letter it is.
+def _cambria() -> dict[int, str]:
+    U, L, G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "αβγδεζηθικλμνξοπρσςτυφχψω"; m: dict[int, str] = {}
+    for at, letters in ((1827, U), (1853, L), (2009, G), (2885, U), (2911, L), (3002, U), (3028, L), (3080, G), (3133, U), (3159, L), (3250, U), (3276, L)): m |= {at + i: c for i, c in enumerate(letters)}
+    for at in (882, 2868, 3116): m |= {at + i: str(i) for i in range(10)}
+    return m | {481: ",", 484: ".", 512: "/", 514: "–", 543: "Δ", 959: "∆", 958: "√", 3397: "+", 3398: "−", 3400: "×", 3404: "=", 3406: "≈", 3407: "<", 3408: ">", 4666: "(", 4667: ")", 1372: "→", 1436: "⇒", 1503: "∝"}
+CAMBRIA = _cambria(); SLANTED = {g for a, b in ((1827, 1879), (2009, 2034), (3002, 3054), (3080, 3105), (3250, 3302)) for g in range(a, b)}

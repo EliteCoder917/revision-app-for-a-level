@@ -1,6 +1,6 @@
 """Turns a PDF page into ordered lines of text with maths, plus separate figures and tables."""
 from __future__ import annotations
-import re
+import re, unicodedata
 from dataclasses import dataclass, field
 import pymupdf
 from . import glyphs
@@ -79,18 +79,45 @@ def by_shape(page, span: dict, letters: dict) -> list[tuple[str, float, float]]:
     if chars is None: return [("\ufffd", span["bbox"][0], span["bbox"][2])] if span["text"].strip() else []
     return [(" " if c["c"] in " \t\u00a0\u2002\u2003\u2009\u200a\uf020" else glyphs.read(page, span["font"], c["c"], c["origin"][0], c["origin"][1], c["bbox"][2] - c["bbox"][0], span["size"], cache), c["bbox"][0], c["bbox"][2]) for c in chars]
 
+def IS_CAMBRIA(f: str) -> bool: return "CambriaMath" in f.replace(" ", "") or f.split("+")[-1] == "Cambria"
+
+def cambria(page) -> list[Tok]:
+    """Letters set in Cambria Math, read from the glyphs that are drawn."""
+    out = []
+    for s in page.get_texttrace():
+        if not IS_CAMBRIA(s["font"]) or abs(s["dir"][0] - 1) > 0.01 or not any(c[1] in glyphs.CAMBRIA or c[0] > 0x1d3ff for c in s["chars"]) and "Math" not in s["font"]: continue
+        for u, g, o, b in s["chars"]:
+            if g < 0: continue
+            c = glyphs.CAMBRIA.get(g) or unicodedata.normalize("NFKC", chr(u)) if u or g in glyphs.CAMBRIA else ""
+            if c: out.append(Tok(c, b[0], b[1], b[2], b[3], o[1], s["size"], g in glyphs.SLANTED, False))
+    words: list[Tok] = [] # upright letters and digits set side by side are one word or number
+    for t in out:
+        p = words[-1] if words else None; gap = t.x0 - p.x1 if p else 99
+        if p and not p.italic and not t.italic and abs(p.base - t.base) < 0.5 and abs(p.size - t.size) < 0.2 and -1 < gap < t.size * 0.6 and (p.text[-1].isalpha() and t.text.isalpha() and p.text.isascii() and t.text.isascii() or gap < t.size * 0.12 and re.fullmatch(r"[\d.]+", p.text + t.text) and (p.text + t.text).count(".") < 2):
+            p.text += (" " if gap > t.size * 0.15 else "") + t.text; p.x1 = t.x1; p.y0 = min(p.y0, t.y0); p.y1 = max(p.y1, t.y1)
+        else: words.append(t)
+    return words
+
 def tokens(page, clip=None) -> list[Tok]:
-    toks = []; letters: dict = {}
-    for b in page.get_text("dict", flags=FLAGS)["blocks"]:
+    toks = []; letters: dict = {}; maths = cambria(page) if any(IS_CAMBRIA(f[3]) and f[2] == "Type0" or "CambriaMath" in f[3].replace(" ", "") for f in page.get_fonts()) else []
+    if maths: toks += [t for t in maths if t.text.strip() and (not clip or clip.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)))]
+    for b in page.get_text("rawdict", flags=FLAGS)["blocks"]:
         for l in b.get("lines", []):
+            for s in l["spans"]: s["text"] = "".join(c["c"] for c in s["chars"])
             if abs(l["dir"][0] - 1) > 0.01 or JUNK.search("".join(s["text"] for s in l["spans"]).strip()):
                 continue
             for s in l["spans"]:
                 f = s["font"]
+                if maths and ("CambriaMath" in f.replace(" ", "") or IS_CAMBRIA(f) and (re.search(r"[\u0700-\u0dff\ufffd]", s["text"]) or any(abs(t.base - s["origin"][1]) < 1 and s["bbox"][0] - 1 < t.x0 < s["bbox"][2] - 1 for t in maths))): continue
                 if any(k in f for k in SKIP_FONTS) and "\uf050" not in s["text"] or s["bbox"][1] > page.rect.height - 52 and re.fullmatch(r"\s*\d{1,3}\s*", s["text"]) or (clip and not clip.contains(pymupdf.Point((s["bbox"][0] + s["bbox"][2]) / 2, (s["bbox"][1] + s["bbox"][3]) / 2))):
                     continue
                 if glyphs.IS_SYMBOL.search(f) and "Segoe" not in f:
                     _, y0, _, y1 = s["bbox"]; toks += [Tok(c, x0, y0, x1, y1, s["origin"][1], s["size"], "Italic" in f, "Bold" in f) for c, x0, x1 in by_shape(page, s, letters)]; continue
+                xs = [c["origin"][0] for c in s["chars"]]
+                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])): # MathType sometimes draws a number from its last digit to its first
+                    for c in sorted(s["chars"], key=lambda c: c["origin"][0]):
+                        if (t := clean(c["c"], f)): toks.append(Tok(t, c["bbox"][0], s["bbox"][1], c["bbox"][2], s["bbox"][3], c["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
+                    continue
                 t = clean(s["text"], f)
                 if not t:
                     continue
@@ -190,14 +217,16 @@ def linear(toks: list[Tok]) -> str:
             out += f"{'^' if mode == 'u' else '_'}({buf.strip()})"
         buf = ""
     for t in toks:
-        s = t.maths or re.sub(r"\s+", "", t.text).replace("–", "−").replace("-", "−")
+        s = t.maths or (f'"{t.text.strip()}"' if WORDS.fullmatch(t.text.strip()) and not NAMES.fullmatch(t.text.strip()) else re.sub(r"\s+", "", t.text).replace("–", "−").replace("-", "−"))
         m = "" if t.maths or t.size > size * 0.82 else "u" if t.base < base - size * 0.12 else "d" if t.base > base + size * 0.08 else ""
         if m != mode:
             flush(); mode = m
         if m: buf += s
         else: out += s
     flush()
-    return out
+    return re.sub(r'(?<=[A-Za-z,])""(?=[A-Za-z])', " ", out) # words set one by one
+
+WORDS = re.compile(r"(?=.*[a-z]{3})[A-Za-z][A-Za-z ,'’-]*"); NAMES = re.compile(r"(?:a?(?:sin|cos|tan)h?|arc(?:sin|cos|tan)|cosec|sec|cot|log|ln|exp|lim|max|min|mol|dm|cm|mm|kg|Pa|Hz|eff|MeV|GeV|keV)")
 
 def fold_fractions(toks: list[Tok], rules: list[pymupdf.Rect]) -> tuple[list[Tok], list[pymupdf.Rect]]:
     """Replaces a bar with text above and below by one fraction token. Works outwards from the shortest bar."""
@@ -215,7 +244,7 @@ def fold_fractions(toks: list[Tok], rules: list[pymupdf.Rect]) -> tuple[list[Tok
         size = max(t.size for t in up + down); used = {id(t) for t in up + down}
         toks = [t for t in toks if id(t) not in used]
         if size < 8.6: # a small raised fraction is a power, as in t to the power of a half
-            x0 = min(r.x0, *(t.x0 for t in up + down)); on = max((t for t in toks if t.text.strip() and t.size > size * 1.2 and -1 < x0 - t.x1 < 5 and 3 < t.base - r.y0 < 15), key=lambda t: t.x1, default=None)
+            x0 = min(r.x0, *(t.x0 for t in up + down)); on = max((t for t in toks if t.text.strip() and t.size > size * 1.2 and -1 < x0 - t.x1 < 5 and 5.2 < t.base - r.y0 < 15), key=lambda t: t.x1, default=None)
             if on is not None: toks.append(Tok(f"^({a})/({b})", x0, on.y0, max(r.x1, *(t.x1 for t in up + down)), on.y1, on.base, on.size, True, False, f"^((({a})/({b})))")); continue
         toks.append(Tok(f"({a})/({b})", min(r.x0, *(t.x0 for t in up + down)), min(t.y0 for t in up), max(r.x1, *(t.x1 for t in up + down)), max(t.y1 for t in down), r.y0 + size * 0.27, max(size, 12), True, False, f"(({a})/({b}))"))
     return toks, left
@@ -330,7 +359,7 @@ def rich(line: Line, skip: int = 0) -> str:
         body = "".join(p[1] for p in parts[i:last + 1]); extra = m[1] if m else ""
         head = re.search(r"(?:^|(?<=\s))((?:[\d.]+|\()+)$", out) # a coefficient or open bracket written just before
         if head and (body.count(")") > body.count("(") or head[1][-1].isdigit()): out = out[:head.start(1)]; body = head[1] + body
-        body = re.sub(r"\s+", "", body + extra).replace("–", "−")
+        body = re.sub(r'"[^"]*"|\s+', lambda m: m[0] if m[0][0] == '"' else "", body + extra).replace("–", "−")
         k = body.count(")") - body.count("(")
         if k > 0 and body.endswith(")" * k): body = body[:-k]; extra_close = ")" * k
         else: extra_close = ""

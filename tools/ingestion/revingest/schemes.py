@@ -116,10 +116,22 @@ def typed(k: str, r: dict) -> dict[tuple[str, str], dict]:
     """Every scheme typed so far for a paper; later attempts and hand corrections win."""
     return {(str(e["question"]).strip(), label(e["label"])): {**e, "page": s["page"], "hand": s.get("hand", False)} for s in sorted(saved(k, r), key=lambda s: (s.get("hand", False), s.get("try", 1))) for e in s["reply"]["schemes"]}
 
+READY: dict[str, dict] = {}
+IC_MARKS = "Marks for content: 6 points 4 marks, 5 or 4 points 3 marks, 3 or 2 points 2 marks, 1 point 1 mark.\nMarks for structure: up to 2 for a coherent, logical answer with linked, fully sustained reasoning; 1 if it's partly linked; 0 if there are no links."
+
+def ready(k: str) -> dict[str, dict]:
+    """Schemes typed by hand, and those read by the table reader, by question and part. What's typed by hand wins."""
+    d = WORK / k / "schemes"; out = {}
+    for f in ("read.txt", "hand.txt"):
+        if (d / f).exists(): out |= json.loads((d / f).read_text("utf-8"))
+    return out
+
 def dress(k: str, r: dict, v: dict, had: dict | None = None, why: list | None = None) -> dict:
     """Puts typed schemes into a question. A part whose typed scheme didn't pass keeps what it had."""
     had = typed(k, r) if had is None else had
+    fixed = ready(k) if k not in READY else READY[k]; READY[k] = fixed
     for lab, p in with_labels(v):
+        if (own := fixed.get(f"{v['id']} {lab}")) and (own.get("criteria") or own.get("notes") or own.get("choices")): p["scheme"] = json.loads(json.dumps(own)); continue
         e = had.get((str(v["number"]), label(lab))) or (had.get((str(v["number"]), "")) if len(with_labels(v)) == 1 else None)
         if not e: why is not None and why.append((v["id"], lab, "not typed")); continue
         w = None if e["hand"] else check(e, p, e["page"])
@@ -137,6 +149,7 @@ def official(k: str, r: dict, qs: list[dict]) -> int:
     for q in qs:
         for lab, p in with_labels(q):
             s = p.get("scheme") or {}; text = " ".join([c["text"] for c in s.get("criteria") or []] + [s.get("notes") or ""])
+            if f"{q['id']} {lab}" in READY.get(k, {}): continue
             if p["response"]["type"] != "single" and (f"{q['id']} {lab}" in unsure or not s.get("printed") and (not text.strip() or MISSING.search(text))): todo.append((q, p))
     if not todo or not r["ms"]: return 0
     ms = pymupdf.open(ROOT / r["ms"]); [p.remove_rotation() for p in ms if p.rotation]; nums = sorted(int(q["number"]) for q in qs); at, pages = starts(ms, nums); known = sorted(at); made: dict[int, list] = {}
