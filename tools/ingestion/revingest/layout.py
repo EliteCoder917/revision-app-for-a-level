@@ -127,7 +127,7 @@ def tokens(page, clip=None) -> list[Tok]:
                 if glyphs.IS_SYMBOL.search(f) and "Segoe" not in f:
                     _, y0, _, y1 = s["bbox"]; toks += [Tok(c, x0, y0, x1, y1, s["origin"][1], s["size"], "Italic" in f, "Bold" in f) for c, x0, x1 in by_shape(page, s, letters)]; continue
                 xs = [c["origin"][0] for c in s["chars"]]
-                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])) or re.fullmatch(r"\s*\d \d\s*", s["text"]) or not re.search(r"[A-Za-z]{3}", s["text"]) and any(b["bbox"][0] - a["bbox"][2] > 0.15 * s["size"] and a["c"] != " " != b["c"] for a, b in zip(s["chars"], s["chars"][1:])): # MathType sometimes draws a number from its last digit to its first
+                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])) or re.fullmatch(r"\s*\d+ \d+\s*", s["text"]) and any(o is not s and s["bbox"][0] < o["bbox"][0] < s["bbox"][2] for o in (k for bb in [b] for ll in bb["lines"] for k in ll["spans"])) or not re.search(r"[A-Za-z]{3}", s["text"]) and any(b["bbox"][0] - a["bbox"][2] > 0.15 * s["size"] and a["c"] != " " != b["c"] for a, b in zip(s["chars"], s["chars"][1:])): # MathType sometimes draws a number from its last digit to its first
                     for c in sorted(s["chars"], key=lambda c: c["origin"][0]):
                         if (t := clean(c["c"], f)): toks.append(Tok(t, c["bbox"][0], s["bbox"][1], c["bbox"][2], s["bbox"][3], c["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
                     continue
@@ -210,6 +210,8 @@ ENDS = {"(": "⎛⎝", ")": "⎞⎠", "[": "⎡⎣", "]": "⎤⎦", "{": "⎧⎩
 
 def vectors(toks: list[Tok]) -> list[Tok]:
     """An arrow drawn over letters, as in the vector from P to Q, becomes one vector."""
+    for t in toks: # an ordinary arrow printed right over two capital letters
+        if t.text.strip() in ("→", "⟶") and (u := [k for k in toks if k is not t and k.text.strip() and 3 < k.base - t.base < 15 and min(k.x1, t.x1) - max(k.x0, t.x0) > 2]) and re.fullmatch(r"[A-Z]{2}", "".join(k.text.strip() for k in sorted(u, key=lambda k: k.x0))): t.text = glyphs.ARROW; t.size = 8
     arrow = sorted((t for t in toks if t.text == glyphs.ARROW), key=lambda t: (round(t.base), t.x0)); rest = [t for t in toks if t.text != glyphs.ARROW]; groups: list[list[Tok]] = []
     for t in arrow:
         if groups and abs(groups[-1][-1].base - t.base) < 1 and t.x0 - groups[-1][-1].x1 < 3: groups[-1].append(t)
@@ -437,8 +439,8 @@ def rich(line: Line, skip: int = 0) -> str:
     toks = [t for t in line.toks]; top = max((t.size for t in toks if not t.maths and re.search(r"\w", t.text)), default=max((t.size for t in toks if not t.maths), default=12)); main = [t for t in toks if t.size >= top * 0.82 and not t.maths and re.search(r"\w", t.text)] or [t for t in toks if t.size >= top * 0.82 and not t.maths] or toks; size = max(t.size for t in main); base = main[0].base
     parts: list[list] = [] # kind, text: w words, o operator or number, m maths
     mixed = any(not t.bold and re.search(r"[A-Za-z]{3}", t.text) for t in toks) or not any(re.search(r"[A-Za-z]{3}", t.text) for t in toks) # not a line that is all in bold
-    prev = None
-    for t in toks:
+    prev = ink = None
+    for at, t in enumerate(toks):
         s = t.text
         if skip and not t.maths:
             n = min(skip, len(s)); skip -= n; s = s[n:]
@@ -446,6 +448,9 @@ def rich(line: Line, skip: int = 0) -> str:
         if prev is not None and t.x0 - prev.x1 > size * 0.22 and parts and not parts[-1][1].endswith(" ") and not s.startswith(" "):
             parts.append(["o", " "])
         prev = t
+        if s.strip() or t.maths:
+            if ink is not None and t.x0 - ink.x1 > size * 1.4 and parts and any(re.search(r"[A-Za-z0-9=)]", p[1]) for p in parts) and (re.search(r"[<>≤≥≠∈]", "".join(k.text for k in toks[at:at + 9])) or t.maths or ink.maths): parts.append(["w", "\u2003"]) # a condition set apart from its formula
+            ink = t
         small = t.size < size * 0.82 and not t.maths; shift = "u" if small and t.base < base - size * 0.12 else "d" if small and t.base > base + size * 0.06 else ""
         if t.maths and t.maths[0] == "^" and parts and parts[-1][0] != "m" and parts[-1][1].strip():
             before = parts[-1]; b = before[1].rstrip(); before[1] = b[:-1]; parts += [["m", b[-1]], ["m", t.maths]]
@@ -489,7 +494,22 @@ def rich(line: Line, skip: int = 0) -> str:
         else: extra_close = ""
         out += f"${body}${extra_close}" + tail[len(m[1]) if m else 0:].replace("–", "−") if body else ""
         i = j
-    return re.sub(r"\s+", " ", out).replace(" .", ".").replace(" ,", ",").strip()
+    return joined(re.sub(r" *\u2003 *", "\u2003", re.sub(r"[^\S\u2003]+", " ", out)).replace(" .", ".").replace(" ,", ",").strip())
+
+LOWER = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+−0123456789+−")
+def joined(s: str) -> str:
+    """Powers and subscripts set letter by letter become one."""
+    for _ in range(5): s = re.sub(r"([\^_])\(([^()]{1,14})\)\1\(([^()]{1,14})\)", r"\1(\2\3)", s)
+    s = re.sub(r"([\^_])\(([^()]{1,14})\)\$([₀-₉₊₋]+|[⁰¹²³⁴-⁹⁺⁻]+)", lambda m: f"{m[1]}({m[2]}{m[3].translate(LOWER)})$" if (m[1] == "_") == (m[3][0] in "₀₁₂₃₄₅₆₇₈₉₊₋") else m[0], s) # $x_(n)$₊₁
+    s = re.sub(r"([A-Za-z0-9)])\$?([⁰¹²³⁴-⁹⁻]+)\$?\^\(", lambda m: ("" if s[:m.start()].count("$") % 2 else "$") + m[1] + "^(" + m[2].translate(LOWER), s) # 4³$^(p)$
+    return re.sub(r"\$([^$]*)\$", lambda m: "$" + apart(m[1]) + "$", s)
+
+def apart(s: str) -> str:
+    """Two statements with a comma between them, as in y = 2x + k, k ≠ 1, are set as two."""
+    d = 0; out = ""
+    for i, c in enumerate(s):
+        d += (c in "([{") - (c in ")]}"); out += "$, $" if c == "," and d == 0 and 0 < i < len(s) - 1 else c
+    return out
 
 def mark_boxes(page, toks) -> list[pymupdf.Rect]:
     """The small box at the bottom right where an examiner writes the marks for a question."""
