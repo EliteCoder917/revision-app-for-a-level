@@ -2,16 +2,17 @@
 from __future__ import annotations
 import json, sys, time
 from pathlib import Path
-from .build import COURSES, OUT, WORK, blocks, full_marks
-from .schemes import dress, saved, typed
+from .build import COURSES, OUT, TYPED, WORK, blocks, full_marks
+from .schemes import dress, official, saved, typed
 from .packlib import load_topics, pack_topics, question_leaves, question_marks, write_pack
 
 def export(key: str, boundaries: list[dict], out: Path = OUT) -> dict:
-    c = COURSES[key]; topics = load_topics(c["topics"]) if c["topics"] else []; qs, papers, assets, held, skipped, unanswered = [], [], {}, 0, [], []; ok_topics = {t["id"] for t in topics}
+    c = COURSES[key]; topics = load_topics(c["topics"]) if c["topics"] else []; qs, papers, assets, held, skipped, unanswered, shown = [], [], {}, 0, [], [], 0; ok_topics = {t["id"] for t in topics}
     mine = [b for b in boundaries if b["board"] == c["board"] and b["specification"] == c["spec"]]
     for f in sorted((WORK / key).glob("*.json")):
         r = json.loads(f.read_text("utf-8")); use = [x.get("rebuilt") or (x["q"] if x["state"] in ("auto", "approved") else x["printed"]) for x in r["questions"] if x["state"] in ("auto", "approved") or x["state"] == "review" and x.get("printed")]; wait = [x["q"]["number"] for x in r["questions"] if x["state"] == "review" and not x.get("printed")]; held += sum(bool(q.get("asPrinted")) for q in use)
         if saved(key, r): had = typed(key, r); use = [dress(key, r, q, had) for q in use]
+        if key in TYPED: shown += official(key, r, use)
         bad = [q["id"] + p["label"] for q in use for p in question_leaves(q) if p["response"]["type"] == "single" and not (p.get("scheme") or {}).get("choices")]
         for q in use: # without an official answer it can't be marked as multiple choice, so it's answered by writing the letter
             for p in question_leaves(q):
@@ -31,7 +32,7 @@ def export(key: str, boundaries: list[dict], out: Path = OUT) -> dict:
     pack = {"schema": 1, "id": f"local-{key}", "version": time.strftime("%Y.%m.%d"), "title": f"{c['board']} {c['subject']} past papers (private)", "licence": "For your own revision on this PC. Do not share or upload.", "localOnly": True,
             "course": {"id": f"{c['board']}-{c['spec']}".lower().replace(" ", "-"), "qualification": "A level", "board": c["board"], "subject": c["subject"], "specification": c["spec"]}, "topics": pack_topics(topics), "papers": papers, "questions": qs, "boundaries": mine}
     if qs: write_pack(pack, assets, out / f"local-{key}.revpack")
-    return {"course": key, "questions": len(qs), "printed": held, "no answer letter": len(unanswered), "papers": len(papers), "complete": sum("-part" not in p["code"] for p in papers), "graded": sum(any(b["component"] == p["code"] and b["series"] == p["series"] and b["year"] == p["year"] for b in mine) for p in papers), "skipped": skipped, "boundaries": len(mine)}
+    return {"course": key, "questions": len(qs), "printed": held, "no answer letter": len(unanswered), "scheme pages shown": shown, "papers": len(papers), "complete": sum("-part" not in p["code"] for p in papers), "graded": sum(any(b["component"] == p["code"] and b["series"] == p["series"] and b["year"] == p["year"] for b in mine) for p in papers), "skipped": skipped, "boundaries": len(mine)}
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8"); from .boundaries import write

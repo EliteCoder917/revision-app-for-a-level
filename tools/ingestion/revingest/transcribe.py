@@ -137,7 +137,8 @@ def convert(reply: dict, base: dict, total: int, plain: str, pics: list[bytes], 
             if kind == "drawing":
                 fig = next((b["asset"] for b in reversed(out["stimulus"] + bs) if b["type"] == "figure"), None)
                 asks = " ".join(b.get("text", "") for b in bs)
-                if fig and re.search(r"\bcomplet|\badd\b|\bon (?:the|your|to) (?:the )?(?:diagram|graph|grid|axes|figure|circuit)|Diagram \d|\bbelow\b|provided|\blabel\b", asks, re.I): r["background"] = fig; bs[:] = [b for b in bs if b.get("asset") != fig] # the drawing itself is where the answer goes
+                own = any(b.get("asset") == fig for b in bs) # a drawing shared by the whole question is only drawn on when the part says so
+                if fig and (own or re.search(r"diagram|figure", asks, re.I)) and re.search(r"\bcomplet|\badd\b|\bon (?:the|your|to) (?:the )?(?:diagram|graph|grid|axes|figure|circuit)|Diagram \d|\bbelow\b|provided|\blabel\b", asks, re.I): r["background"] = fig; bs[:] = [b for b in bs if b.get("asset") != fig] # the drawing itself is where the answer goes
             if pts and sum(x["marks"] for x in pts) >= m and len(pts) <= max(8, m * 4): s = {"criteria": [{"id": f"c{j}", "text": soft(x["text"]), "marks": min(x["marks"], m), "kind": "B"} for j, x in enumerate(pts, 1)], **({"notes": notes} if notes else {})}
             else: s = {"criteria": [], "notes": "\n".join(x for x in [*(f"{soft(x['text'])} ({x['marks']})" for x in pts), notes] if x)}
         parts.append({"id": f"{qid}-{re.sub(r'[^a-z0-9]+', '-', lab.lower()).strip('-') or 'a'}", "label": lab, "marks": m, "blocks": bs, "response": r, "scheme": s})
@@ -301,6 +302,8 @@ def keep_schemes(new: dict, base: dict) -> None:
 def one(g: Gemini, k: str, r: dict, q: dict) -> str:
     base = q["printed"]; img = WORK / k / "img"; pics = [(img / b["asset"]).read_bytes() for b in base["stimulus"]]; sch = [(img / n).read_bytes() for n in dict.fromkeys(b["asset"] for p in question_leaves(base) for b in p["scheme"].get("printed") or [])]
     store = WORK / k / "ai"; store.mkdir(exist_ok=True); qid = base["id"]; file = store / f"{qid}.json"; sign = hashlib.sha256(b"".join(pics)).hexdigest(); saved = json.loads(file.read_text("utf-8")) if file.exists() else None
+    hand = WORK / k / "hand" / f"{qid}.json" # typed or corrected by a person looking at the page
+    if hand.exists() and "reply" in json.loads(hand.read_text("utf-8")): saved = saved or {"sign": sign, "reply": {}}; saved["sign"] = sign
     if (saved is None or saved["sign"] != sign) and g.once: raise Stop("not typed yet")
     known = {lab: p["scheme"]["choices"] for lab, p in with_labels(q["q"]) if p["scheme"].get("choices")}
     if saved is None or saved["sign"] != sign:
@@ -308,7 +311,6 @@ def one(g: Gemini, k: str, r: dict, q: dict) -> str:
         known = [f"{p['label'] or 'whole question'}: {p['marks']}" for p in question_leaves(base)]
         text = f"The first {len(pics)} picture(s) show question {base['number']} of a {COURSES[k]['board']} A-level {COURSES[k]['subject']} paper, worth {q['total']} marks in total. " + (f"The other {len(sch)} picture(s) show the official mark scheme. They may also show other questions: use only question {base['number']}." if sch else "There is no mark scheme picture, so leave points empty.") + (f" Marks by part as printed: {'; '.join(known)}." if len(known) > 1 else "")
         saved = {"sign": sign, "model": MODEL, "reply": g.ask(pics + sch[:5], text)}; file.write_text(json.dumps(saved, ensure_ascii=False), "utf-8")
-    hand = WORK / k / "hand" / f"{qid}.json" # corrected or typed by a person looking at the page
     if hand.exists():
         h = json.loads(hand.read_text("utf-8")); reply = with_points(h.get("reply") or saved[h["use"]], saved["reply"])
         for a, b in h.get("replace", []): text = json.dumps(reply, ensure_ascii=False); n = text.count(json.dumps(a, ensure_ascii=False)[1:-1]); reply = json.loads(text.replace(json.dumps(a, ensure_ascii=False)[1:-1], json.dumps(b, ensure_ascii=False)[1:-1])); assert n, f"nothing to replace: {a}"

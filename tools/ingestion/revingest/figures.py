@@ -84,6 +84,8 @@ def place(seq: list[dict], k: int, pics: list[bytes], box: list[int], guess: int
         top = max((l["y1"] + 2 for l in text if (l["y0"] + l["y1"]) / 2 < mid), default=0); bottom = min((l["y0"] - 2 for l in text if (l["y0"] + l["y1"]) / 2 >= mid), default=H)
         if bottom - top < 30: return None
     inside = [l for l in ls if l["y0"] >= top - 4 and l["y1"] <= bottom + 4]
+    for l in inside: # the last few words of the wording above, on a line of their own
+        if before and l["words"] and l["y0"] < top + 34 and l["x0"] < W * 0.2 and l["words"] == before[-len(l["words"]):]: top = l["y1"] + 2; inside = [x for x in inside if x is not l]; break
     blank = [l for l in inside if NOISE.match(l["text"]) and (l["x0"] > W * 0.8 or re.search(r"[.…·]{8,}|Question \d+ continued", l["text"]))]
     r = ink_box(img, top, bottom, blank, inside, not after)
     if r is None or r[3] - r[1] < 24 or r[2] - r[0] < 24 or not after and r[2] < W * 0.18: return None

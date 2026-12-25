@@ -76,20 +76,23 @@ These stay on this PC and aren't in the repository.
 
 | Course | Complete papers | Questions | Shown as printed |
 | --- | ---: | ---: | ---: |
-| Edexcel Physics | 30 of 30 | 495 | 175 |
-| Edexcel Maths | 37 of 37 | 408 | 223 |
-| Edexcel Chemistry | 28 of 29 | 266 | 87 |
-| Edexcel Biology A | 28 of 30 | 264 | 84 |
-| Edexcel Biology B | 26 of 30 | 274 | 95 |
-| OCR Computer Science | 20 of 20 | 166 | 18 |
-| AQA Physics | 23 of 30 | 572 | 121 |
-| AQA Biology | 27 of 30 | 267 | 42 |
-| AQA Chemistry | 25 of 30 | 543 | 176 |
-| AQA Psychology | 25 of 33 | 874 | 149 |
-| **Total** | **269 of 299** | **4,129** | **1,170** |
+| Edexcel Physics | 30 of 30 | 495 | 0 |
+| Edexcel Maths | 37 of 37 | 408 | 0 |
+| Edexcel Chemistry | 28 of 29 | 266 | 71 |
+| Edexcel Biology A | 28 of 30 | 264 | 77 |
+| Edexcel Biology B | 26 of 30 | 274 | 79 |
+| OCR Computer Science | 20 of 20 | 166 | 0 |
+| AQA Physics | 23 of 30 | 572 | 54 |
+| AQA Biology | 27 of 30 | 267 | 33 |
+| AQA Chemistry | 25 of 30 | 543 | 100 |
+| AQA Psychology | 25 of 33 | 874 | 82 |
+| **Total** | **269 of 299** | **4,129** | **496** |
 
 - **Complete** means every question was found and the marks add up to the full paper.
 - **Shown as printed** means the wording is a picture from the paper, because it couldn't be rebuilt reliably. The answer boxes and marking still work.
+- **Typed and compared with the page:** 217 Maths, 171 Physics and 18 Computer Science questions, including every one that used to be a picture.
+- **Read by the import tool only:** the other 191 Maths, 324 Physics and 148 Computer Science questions. Some have mistakes, such as misread symbols or diagram labels mixed into the wording.
+- **Mark schemes:** many Maths and Physics schemes read by the import tool have their lines in the wrong order or have lost symbols. 219 Maths, 182 Physics and 14 Computer Science parts show the official scheme as a picture.
 - **Real grades:** 73 papers have a matching grade boundary.
 - **About 7,400 question papers aren't imported.** Other OCR subjects, WJEC, Eduqas, CAIE and Edexcel IAL need their own page readers, as do the subjects not listed.
 - **AQA Maths isn't supported.** Its fonts don't decode.

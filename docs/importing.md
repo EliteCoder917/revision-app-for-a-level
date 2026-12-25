@@ -20,6 +20,12 @@ A question is rebuilt as text only if its marks add up, every part has a mark sc
 
 Anything else is **shown as printed**: a picture of just that question, without its answer lines, with the usual answer boxes. If its mark scheme couldn't be read either, that's shown as printed too. This keeps papers complete without showing wrong wording. Approving a rebuilt version in the review tool replaces the picture.
 
+### Typing questions out
+
+Questions shown as printed can be typed out instead. Put the typed question in `tools/ingestion/work/<course>/hand/`, then run `python -m revingest.transcribe <course> --limit 0`. This reads what's saved, cuts each drawing out of the page and never goes online.
+
+`--limit` above 0 sends pages to Gemini with your own key and uses up its daily free limit, so it's off unless you ask for it. Replies are only used when their words, numbers and symbols match the page. Compare them with the paper anyway: the checks miss some mistakes, and replies have included marking points that aren't in the official scheme. `python -m revingest.schemes` does the same for mark schemes.
+
 A paper is complete when every question was found and the marks reach the full total. Otherwise it's marked "(part)" and isn't graded.
 
 Passing the checks isn't proof that a question is right. The app labels it as imported automatically until a person approves it.

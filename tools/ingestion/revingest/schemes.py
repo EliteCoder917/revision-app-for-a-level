@@ -129,6 +129,26 @@ def dress(k: str, r: dict, v: dict, had: dict | None = None, why: list | None = 
         p["scheme"] = new
     return v
 
+MISSING = re.compile(r"couldn't be found automatically|No mark scheme was matched")
+
+def official(k: str, r: dict, qs: list[dict]) -> int:
+    """Shows the official mark scheme's own pages for parts whose typed points couldn't be found on them, and for parts with no scheme at all. Returns how many parts that was."""
+    f = WORK / k / "unsure-schemes.txt"; unsure = set(f.read_text("utf-8").split("\n")) if f.exists() else set(); todo = []
+    for q in qs:
+        for lab, p in with_labels(q):
+            s = p.get("scheme") or {}; text = " ".join([c["text"] for c in s.get("criteria") or []] + [s.get("notes") or ""])
+            if p["response"]["type"] != "single" and (f"{q['id']} {lab}" in unsure or not s.get("printed") and (not text.strip() or MISSING.search(text))): todo.append((q, p))
+    if not todo or not r["ms"]: return 0
+    ms = pymupdf.open(ROOT / r["ms"]); [p.remove_rotation() for p in ms if p.rotation]; nums = sorted(int(q["number"]) for q in qs); at, pages = starts(ms, nums); known = sorted(at); made: dict[int, list] = {}
+    for q, p in todo:
+        n = int(q["number"])
+        if n not in made:
+            a = max((at[v] for v in known if v <= n), default=tables(ms, pages)); b = next((at[v] for v in known if v > n), len(ms) - 1); made[n] = []
+            for i in range(a, min(b, a + 2, len(ms) - 1) + 1):
+                name_ = f"{q['id']}-ms{i}.png"; pg = ms[i]; (WORK / k / "img" / name_).write_bytes(pg.get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5), colorspace=pymupdf.csGRAY, alpha=False, clip=pymupdf.Rect(20, 30, pg.rect.width - 12, pg.rect.height - 20)).tobytes("png")); made[n].append({"type": "figure", "asset": name_, "alt": "The official mark scheme for this question"})
+        p["scheme"] = {"criteria": [], "notes": "", "printed": made[n]}
+    return len(todo)
+
 def run(keys: list[str], limit: int, again: bool = False, papers: list[str] | None = None) -> None:
     g = Gemini(limit); jobs = []; done = Counter(); lock = threading.Lock()
     for k in keys:
