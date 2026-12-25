@@ -1,10 +1,10 @@
-"""Builds the original sample packs that ship with the app. Every question and diagram here is original."""
+"""Builds the sample packs used by the automated tests. They are never part of the app. Every question and diagram here is original."""
 import math
 from pathlib import Path
 import pymupdf
 from revingest.packlib import load_topics, pack_topics, write_pack
 
-OUT = Path(__file__).resolve().parents[2] / "packs"
+OUT = Path(__file__).resolve().parents[2] / "tests" / "packs"
 LIC = "Original material written for this app"
 T = lambda s: {"type": "text", "text": s}
 M = lambda s: {"type": "maths", "text": s}

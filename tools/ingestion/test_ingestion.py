@@ -141,3 +141,27 @@ def test_marks_from_the_scheme_only_fix_a_paper_when_they_explain_everything():
     def paper(*marks): return [{"number": str(i), "total": m, "root": {**new_part(), "marks": m}, "flags": set()} for i, m in enumerate(marks, 1)]
     row = lambda e, q, a, r: e.get((q, a, r)); qs = paper(4, 0, 6); reconcile(qs, {(2, None, None): {"marks": 5}}, 15, row); assert [q["total"] for q in qs] == [4, 5, 6]
     qs = paper(4, 0, 6); reconcile(qs, {(2, None, None): {"marks": 5}}, 20, row); assert [q["total"] for q in qs] == [4, 0, 6]  # five more are still missing, so nothing is assumed
+
+
+def test_latex_becomes_app_maths_or_is_refused():
+    import pytest as pt
+    from revingest.latex import Unknown, linear, rich
+    for a, b in [(r"\frac{dy}{dx} = 3x^2", "((dy)/(dx)) = 3x^(2)"), (r"\int_{0}^{\frac{\pi}{2}} \sin 2x \, \mathrm{d}x", "int(0,((π)/(2)), sin 2x ,x)"), (r"\sum_{r=1}^{n} r^2 = 5", "sum(r=1,n, r^(2) )= 5"), (r"\sqrt[3]{x+1}", "root(3,x+1)"), (r"30^{\circ}", "30°"), (r"x \in \mathbb{R}", "x ∈ ℝ"), (r"\overrightarrow{AB} = \begin{pmatrix} 3 \\ -2 \end{pmatrix}", "vec(AB) = binom(3,−2)"), (r"\left(\frac{1}{2}x\right)", "( ((1)/(2))x )")]: assert linear(a).replace(" ", "") == b.replace(" ", ""), a
+    assert rich(r"Find $x$ when $y = 2$, to 3 s.f. (5 marks)") == "Find $x$ when $y = 2$, to 3 s.f. (5 marks)"
+    for bad in (r"\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}", r"\foo{x}", r"\frac{1}{2", r"\int x^2"):
+        with pt.raises((Unknown, ValueError)): linear(bad)
+
+
+def test_transcribed_questions_must_agree_with_the_paper():
+    import copy, pytest as pt
+    from revingest.latex import rich
+    from revingest.transcribe import convert
+    assert rich("Given $x \text{ cm}$ and $\theta = \frac{1}{2}$") == 'Given $x " cm"$ and $θ = ((1)/(2))$'
+    base = {"id": "p-q4", "number": "4", "topics": [], "stimulus": [], "parts": [], "asPrinted": True}; plain = "4 A stone falls freely from rest through 45 metres. (a) Find the time taken. (2) (b) State one assumption you made. (1)"
+    good = {"unreadable": False, "intro": [{"kind": "text", "text": "A stone falls freely from rest through 45 metres."}], "parts": [{"label": "(a)", "intro": [{"kind": "text", "text": "Find the time taken."}], "marks": 2, "answer": "working", "scheme": {"points": [{"text": "Uses $s = \\frac{1}{2}gt^2$", "marks": 1}, {"text": "3.0 s", "marks": 1}], "notes": ""}}, {"label": "(b)", "intro": [{"kind": "text", "text": "State one assumption you made."}], "marks": 1, "answer": "written", "scheme": {"points": [{"text": "No air resistance", "marks": 1}], "notes": ""}}]}
+    q, _ = convert(good, base, 3, plain, [], False); assert [(p["label"], p["marks"], p["response"]["type"], len(p["scheme"]["criteria"])) for p in q["parts"]] == [("(a)", 2, "working", 2), ("(b)", 1, "extended", 1)] and "asPrinted" not in q
+    def bad(change, total=3):
+        r = copy.deepcopy(good); change(r)
+        with pt.raises(ValueError): convert(r, base, total, plain, [], False)
+    bad(lambda r: r["parts"].pop()); bad(lambda r: None, 4); bad(lambda r: r["parts"][0].update(marks=3)); bad(lambda r: r.update(unreadable=True))
+    bad(lambda r: r["intro"][0].update(text="A stone is thrown upwards quickly from the ground through 45 metres.")); bad(lambda r: r["parts"][0]["intro"][0].update(text="Find the time taken $\\mystery{x}$.")); bad(lambda r: r["intro"][0].update(text="A stone falls freely."))

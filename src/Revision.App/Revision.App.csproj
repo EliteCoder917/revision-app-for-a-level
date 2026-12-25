@@ -9,6 +9,5 @@
     <ProjectReference Include="..\Revision.Services\Revision.Services.csproj" />
     <Resource Include="Assets\app.ico" />
     <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\packs\*.revpack" Link="packs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

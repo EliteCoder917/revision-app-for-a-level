@@ -9,7 +9,7 @@ def export(key: str, boundaries: list[dict], out: Path = OUT) -> dict:
     c = COURSES[key]; topics = load_topics(c["topics"]) if c["topics"] else []; qs, papers, assets, held, skipped = [], [], {}, 0, []; ok_topics = {t["id"] for t in topics}
     mine = [b for b in boundaries if b["board"] == c["board"] and b["specification"] == c["spec"]]
     for f in sorted((WORK / key).glob("*.json")):
-        r = json.loads(f.read_text("utf-8")); use = [x["q"] if x["state"] in ("auto", "approved") else x["printed"] for x in r["questions"] if x["state"] in ("auto", "approved") or x["state"] == "review" and x.get("printed")]; wait = [x["q"]["number"] for x in r["questions"] if x["state"] == "review" and not x.get("printed")]; held += sum(bool(q.get("asPrinted")) for q in use)
+        r = json.loads(f.read_text("utf-8")); use = [x["q"] if x["state"] in ("auto", "approved") else x.get("rebuilt") or x["printed"] for x in r["questions"] if x["state"] in ("auto", "approved") or x["state"] == "review" and x.get("printed")]; wait = [x["q"]["number"] for x in r["questions"] if x["state"] == "review" and not x.get("printed")]; held += sum(bool(q.get("asPrinted")) for q in use)
         if not use: skipped.append(r["label"] + " " + r["paper"]); continue
         for q in use:
             q["topics"] = [t for t in q["topics"] if t in ok_topics]

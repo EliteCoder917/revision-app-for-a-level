@@ -2,7 +2,7 @@
 
 A native Windows app for A level revision. Students work through papers and topic questions, type properly typeset maths, get marks after each question and see what to practise next. It works fully offline. An optional Supabase project adds accounts, sync and AI marking.
 
-This repository has **no exam papers in it**. It ships with original sample questions only. Papers you import stay on your own PC.
+This repository has **no exam papers in it**, and the public version of the app starts empty. Papers you import stay on your own PC. The app never includes made-up questions as resources.
 
 ## Use the app
 
@@ -21,7 +21,7 @@ Windows may warn that the publisher is unknown, because the installer isn't sign
 | `supabase` | Database setup, server functions, email templates, tests |
 | `tools/ingestion` | Imports PDFs you have the right to use, with a review tool |
 | `tools/model-gateway` | Secure front door for an AI model on your own PC |
-| `packs` | Original sample packs |
+| `tests/packs` | Made-up questions used only by the automated tests |
 
 ## Build it
 

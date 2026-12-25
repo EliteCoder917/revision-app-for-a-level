@@ -15,10 +15,10 @@ NAMES = {i + 0x21: c for i, c in enumerate("!∀#∃%&∋()∗+,−./0123456789:
     0xC4: "⊗", 0xC5: "⊕", 0xC6: "∅", 0xC7: "∩", 0xC8: "∪", 0xC9: "⊃", 0xCA: "⊇", 0xCB: "⊄", 0xCC: "⊂", 0xCD: "⊆", 0xCE: "∈", 0xCF: "∉", 0xD0: "∠", 0xD1: "∇", 0xD5: "∏", 0xD6: "√", 0xD7: "·", 0xD8: "¬", 0xD9: "∧", 0xDA: "∨", 0xDB: "⇔", 0xDC: "⇐", 0xDD: "⇑", 0xDE: "⇒", 0xDF: "⇓", 0xE1: "⟨", 0xE5: "∑", 0xF1: "⟩", 0xF2: "∫"} | PIECES
 SAME = {"Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X", "ο": "o", "∗": "*", "∼": "~", "ϕ": "φ", "ϑ": "θ"} # drawn alike, so use the everyday character
 ARROW = "\u20d7" # a piece of the arrow drawn over a vector
-EUCLID = {"EuclidSymbol": {"<": "<", "\x1d": "<", ">": ">", "=": "=", "-": "−", "−": "−", "+": "+", ".": ".", "q": "×", "x": "≈", "a": "α", "|": "|", "½": "|", "µ": "|", "»": "≈", "á": "⟨", "ñ": "⟩", "§": "⟩", "´": "×", "·": "•", "¹": "≠", "Ù": "∧", "Þ": "⇒", "Î": "∈", "ò": "∫", "Ö": "√"},
+EUCLID = {"EuclidSymbol": {"<": "<", "\x1d": "<", "\x1f": ">", ">": ">", "=": "=", "-": "−", "−": "−", "+": "+", ".": ".", "q": "×", "x": "≈", "a": "α", "|": "|", "½": "|", "µ": "|", "»": "≈", "á": "⟨", "ñ": "⟩", "§": "⟩", "´": "×", "·": "•", "¹": "≠", "Ù": "∧", "Þ": "⇒", "Î": "∈", "ò": "∫", "Ö": "√"},
           "EuclidExtra": {"d": "⦵", "9": "⦵", "U": "⇌", "\uf083": "⇌", "\uf0a1": "ℝ", "\uf0a5": "ℕ", "\uf0a2": "ℤ", "]": "ℤ", "\uf061": "↦"},
-          "EuclidMathTwo": {"\uf084": "≤", "-": "≤", "\x01": "≤", "\uf061": "≤", "\uf085": "≥", ".": "≥", "\uf052": "ℝ", "\uf04e": "ℕ", "\x1b": "ℕ", "\uf05a": "ℤ", "Z": "ℤ", "\uf0e4": "∈"},
-          "MT-Extra": {"\uf0a1": "ℝ", "\uf0a5": "ℕ", "\uf0a2": "ℤ", "\uf06d": "∓", "\uf067": "•", "\uf06f": "°", "\uf05e": "↖", "\uf05a": "↗", "\uf05b": "↙", "\uf062": "↕", **{c: ARROW for c in "\uf075\uf072\uf076"}},
+          "EuclidMathTwo": {"\x1f": "ℝ", "\uf084": "≤", "-": "≤", "\x01": "≤", "\uf061": "≤", "\uf085": "≥", ".": "≥", "\uf052": "ℝ", "\uf04e": "ℕ", "\x1b": "ℕ", "\uf05a": "ℤ", "Z": "ℤ", "\uf0e4": "∈"},
+          "MT-Extra": {"\uf065": "⊙", "\uf0a1": "ℝ", "\uf0a5": "ℕ", "\uf0a2": "ℤ", "\uf06d": "∓", "\uf067": "•", "\uf06f": "°", "\uf05e": "↖", "\uf05a": "↗", "\uf05b": "↙", "\uf062": "↕", **{c: ARROW for c in "\uf075\uf072\uf076"}},
           "Euclid": {"!": "×", "×": "×", "<": "<", ">": ">"}, "SymbolTiger": {"r": "→"}}
 W, H = 20, 28
 
@@ -54,6 +54,7 @@ def read(page, font: str, ch: str, x: float, base: float, width: float, size: fl
     family = re.sub(r"-(?!Extra)[^-]*$|,.*", "", font.split("+")[-1]).replace("MTExtra", "MT-Extra"); table = EUCLID.get(family)
     if table is not None and ch == "µ" and width > size * 0.5: return "∝" # the narrow one is an upright bar
     if table is not None and (ch in table or family != "EuclidSymbol"): return table.get(ch, "\ufffd")
+    if family == "MT-Symbol" or family.startswith("MT") and 0xF000 <= ord(ch) <= 0xF0FF and "Symbol" in font: return SAME.get(NAMES.get(ord(ch) - 0xF000), NAMES.get(ord(ch) - 0xF000)) or "\ufffd"
     if family.startswith(("Euclid", "MTExtra", "MT")) and "Symbol" not in family: return "\ufffd"
     key = (font, ch, round(width / size, 2))
     if key in cache: return cache[key]
@@ -63,10 +64,12 @@ def read(page, font: str, ch: str, x: float, base: float, width: float, size: fl
     if v is not None:
         claims = [SAME.get(c, c) for c in (said, NAMES.get(o), NAMES.get(o + 29), ch) if c]
         for n, adv, r in reference():
-            if abs(adv - width / size) < 0.075 or n in claims and 0.6 < width / size / adv < 1.4: score[n] = max(score.get(n, 0), alike(v, r))
+            if abs(adv - width / size) < 0.075 or (n in claims or n in "()[]") and 0.6 < width / size / adv < 1.4: score[n] = max(score.get(n, 0), alike(v, r))
     if score:
         first, *rest = sorted(score, key=score.get, reverse=True); gap = score[first] - (score[rest[0]] if rest else 0)
         claim = max(claims, key=lambda c: score.get(c, 0), default="")
         if score.get(claim, 0) > max(0.6, score[first] - 0.1): got = claim # the code and the drawing agree
         elif score[first] > 0.9 and gap > (0.05 if first in "+÷~" else 0.01 if first == "−" else 0.015) or score[first] > 0.8 and gap > 0.12: got = first # the code is wrong, but the drawing is clear
+        elif first in "()" and score[first] > 0.78 and score[first] - max((v for k, v in score.items() if k not in (first, "[" if first == "(" else "]")), default=0) > 0.02: got = first # brackets are often squeezed to fit
+    if got == "\ufffd" and ch in "°±×÷": got = ch # these codes are only ever used for themselves
     cache[key] = got; return got

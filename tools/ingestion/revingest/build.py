@@ -146,7 +146,7 @@ def build_paper(args) -> dict:
             if not app["topics"] and topics and q.get("plain"):
                 app["topics"] = classify(" ".join(q["plain"]), topics)
                 if app["topics"]: q["flags"].discard("no topic")
-            rec["questions"].append({"q": app, "flags": sorted(q["flags"]), "page": q.get("page", 1), "total": q["total"], "missing": q.get("missing", {}), "state": "auto" if not (q["flags"] - WARN_ONLY) else "review"})
+            rec["questions"].append({"q": app, "flags": sorted(q["flags"]), "page": q.get("page", 1), "total": q["total"], "missing": q.get("missing", {}), "plain": q.get("plain") or [], "state": "auto" if not (q["flags"] - WARN_ONLY) else "review"})
             if rec["questions"][-1]["state"] == "review": rec["questions"][-1]["printed"] = printed.make(app, q, doc, assets, entries, msdoc, q["flags"])
         nums = [int(q["number"]) for q in qs]; rec["gaps"] = [n for n in range(1, max(nums, default=0) + 1) if n not in nums]; rec["total"] = sum(q["total"] for q in qs); rec["status"] = "ok" if qs else "empty"
         d = WORK / key; (d / "img").mkdir(parents=True, exist_ok=True); used = {b["asset"] for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for b in blocks(v)} | {p["response"].get("background") for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for p in question_leaves(v)}

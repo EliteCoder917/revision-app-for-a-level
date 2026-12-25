@@ -64,9 +64,11 @@ public sealed class Services : IDisposable
     public void Start()
     {
         if (Config.PapersFolder is { Length: > 0 } pf && Directory.Exists(pf)) Store.SetSetting("app", "papers-folder", pf); // kept, so an update can't lose it
-        foreach (var f in Files([Bundled]).Where(Small)) TryInstall(f); Marking.Start(); Installing = true;
+        RemoveSamples(); foreach (var f in Files([Bundled]).Where(Small)) TryInstall(f); Marking.Start(); Installing = true;
         Task.Run(() => { try { foreach (var f in Files([Bundled, .. Library()]).Where(f => !Small(f))) if (TryInstall(f)?.Contains("added") == true) PacksChanged?.Invoke(); LoadBoundaries(); } catch (ObjectDisposedException) { } finally { Installing = false; PacksChanged?.Invoke(); } });
     }
+    /// <summary>Early versions came with made-up practice questions. Only real papers belong in the app now, so those packs are taken out. Past answers stay in History.</summary>
+    public void RemoveSamples() { foreach (var p in Store.Packs().Where(p => p.Id.StartsWith("sample-") && !File.Exists(Path.Combine(Bundled, p.Id + ".revpack")))) { Store.RemovePack(p.Id); Store.Db.Exec("DELETE FROM boundaries WHERE id=$1", "example-physics-a"); } }
     static bool Small(string f) => new FileInfo(f).Length < 200_000;
     static IEnumerable<string> Files(IEnumerable<string> dirs) => dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.revpack")).OrderBy(f => new FileInfo(f).Length);
     string? TryInstall(string f) { try { return Install(f) is { } r ? $"{r.Title}: {r.Added} added, {r.Updated} updated" : null; } catch (Exception e) when (e is PackException or IOException) { return $"{Path.GetFileName(f)}: {e.Message}"; } }

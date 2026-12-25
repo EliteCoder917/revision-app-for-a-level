@@ -19,6 +19,7 @@ $text = Get-Content "$pub/appsettings.json" -Raw
 if ($text -match 'service_role|sb_secret_|AIza|AQ\.') { throw "appsettings.json contains a secret." }
 if ($Private) {
     if (-not (Test-Path "local-packs/*.revpack")) { throw "There are no packs in local-packs. Run the import tool first." }
+    New-Item -ItemType Directory -Force "$pub/packs" | Out-Null
     Copy-Item "local-packs/*.revpack", "local-packs/grade-boundaries.json" "$pub/packs"
     $local = Get-Content "$pub/appsettings.json" -Raw | ConvertFrom-Json; $papers = Join-Path $root "A Level Past Papers"
     if (Test-Path $papers) { $local | Add-Member papersFolder $papers -Force }
