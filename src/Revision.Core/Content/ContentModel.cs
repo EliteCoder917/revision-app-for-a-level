@@ -77,6 +77,8 @@ public sealed class Scheme
     public List<Criterion> Criteria { get; set; } = [];
     public List<LevelDescriptor>? Levels { get; set; }
     public string? Notes { get; set; }
+    /// <summary>Pictures of the official scheme, used when its text couldn't be read reliably.</summary>
+    public List<Block>? Printed { get; set; }
     public List<Block>? Solution { get; set; }
 }
 
@@ -97,6 +99,8 @@ public sealed class Part
 
 public sealed class Question
 {
+    /// <summary>The wording is a picture from the paper, because it couldn't be rebuilt reliably.</summary>
+    public bool AsPrinted { get; set; }
     public string Id { get; set; } = "";
     /// <summary>Stable identity shared by the same question in different packs.</summary>
     public string? CanonicalId { get; set; }

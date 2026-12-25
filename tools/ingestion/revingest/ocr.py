@@ -43,20 +43,22 @@ def parse(path: Path, prefix: str):
             if ended: break
             if not isinstance(it, Line):
                 if b.q is None: continue
+                if isinstance(it, Table) or it.rect.height > 14: b.see(n, it)
                 if isinstance(it, Table):
                     b.q["source"].extend(words(doc[n].get_textbox(it.rect)))
                     if not table_options(b.cur, it.rows): b.cur["blocks"].append({"type": "table", "rows": it.rows, "headerRow": True})
                 elif it.rect.height > 14: b.figure(it)
                 continue
-            unstar(it); s = it.plain; ink = [t for t in it.toks if t.text.strip()]
+            seen = False; unstar(it); s = it.plain; ink = [t for t in it.toks if t.text.strip()]
             if not ink or SKIP.match(s) or it.base < 62 and re.fullmatch(r"\d{1,2}", s): continue
             k = re.match(r"^(\d{1,2})\s*\*?(?=\s|\(|$)", s)
             if k and int(k[1]) == expected and ink[0].x0 < 64 and (ink[0].bold or len(ink) > 1 and ink[1].x0 > 66 or len(ink[0].text.strip()) > 3):
                 if b.q is not None: close()
-                b.q = {"number": k[1], "source": [], "root": new_part(), "flags": set(page.flags), "page": n}; b.stack = [b.q["root"]]; expected += 1
+                b.q = {"number": k[1], "source": [], "root": new_part(), "flags": set(page.flags), "page": n}; b.stack = [b.q["root"]]; expected += 1; b.see(n, it); seen = True
                 it = drop(it, k.end()); s = it.plain
                 if not s: continue
             if b.q is None: continue
+            if not seen and not (re.fullmatch(r"[\s._…]*", s)): b.see(n, it)
             m = MARK.search(s)
             if m and ink[-1].x1 > 430:
                 it = drop_mark(it); s = it.plain if it else ""
@@ -125,7 +127,7 @@ def parse_scheme(path: Path) -> dict[tuple, dict]:
                     if m[3]: r = m[3]
                     cur = (q, a, r); out.setdefault(cur, {"lines": [], "marks": None, "guidance": []})
                 elif ids or cur is None: continue
-                e = out[cur]; e["lines"] += [rich(l) if not is_code(l) else code_text(l, cells[wide[0]].x0) for l in lines[wide[0]]]
+                e = out[cur]; e.setdefault("boxes", []).append((n, cells[0].x0, min(c.y0 for c in cells), cells[-1].x1, max(c.y1 for c in cells))); e["lines"] += [rich(l) if not is_code(l) else code_text(l, cells[wide[0]].x0) for l in lines[wide[0]]]
                 for i in range(wide[0] + 1, len(cells)):
                     k = re.match(r"\s*(\d{1,2})\b", texts[i])
                     if cells[i].width < 105 and k and e["marks"] is None: e["marks"] = int(k[1])

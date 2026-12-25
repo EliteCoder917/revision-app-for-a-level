@@ -49,14 +49,22 @@ public sealed class MarkingService : IAsyncDisposable
         var sub = _s.Submission(j.SubmissionId); if (sub == null) return; var q = _s.Question(sub.QuestionId, sub.QuestionVersion)?.Q; if (q == null) { _s.SetJob(j.Id, "review", "The question is no longer installed."); return; }
         var parts = q.Leaves().Where(p => j.Parts.Contains(p.Id) && _s.ActiveResult(sub.SessionId, p.Id) == null).ToList(); if (parts.Count == 0) { _s.ApplyJob(j.Id, []); return; }
         if (parts.Any(p => sub.Answers[p.Id] is var a && (a.Attachments is { Count: > 0 } || !string.IsNullOrEmpty(a.Ink)))) { _s.SetJob(j.Id, "review", "Drawings and photos need marking by you, using the scheme."); SessionChanged?.Invoke(sub.SessionId); return; }
+        var pictures = Pictures(q, parts); if (pictures.Count > 0 && !ai.SupportsImages) { _s.SetJob(j.Id, "review", "This question is a picture, which this AI can't read. Mark it yourself with the scheme below."); SessionChanged?.Invoke(sub.SessionId); return; }
         SessionChanged?.Invoke(sub.SessionId); var res = _s.Results(sub.SessionId).ToDictionary(r => r.PartId);
         var earlier = q.Leaves().TakeWhile(p => p.Id != parts[0].Id).Select(p => new EarlierWork(p.Label, MarkingPrompt.Render(sub.Answers[p.Id]), res.TryGetValue(p.Id, out var r) && !r.Mark.NeedsReview ? r.Mark.Awarded : null)).ToList();
-        try { ProviderCalls++; var reply = await ai.MarkAsync(new MarkingRequest(j.Id, q, parts, sub.Answers, earlier), ct); foreach (var m in reply.Marks) m.SchemeVersion = q.Version; _s.ApplyJob(j.Id, reply.Marks); }
+        try { ProviderCalls++; var reply = await ai.MarkAsync(new MarkingRequest(j.Id, q, parts, sub.Answers, earlier, pictures.Count > 0 ? pictures : null), ct); foreach (var m in reply.Marks) m.SchemeVersion = q.Version; _s.ApplyJob(j.Id, reply.Marks); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { _s.SetJob(j.Id, "queued"); throw; }
         catch (AiException e) when (e.Transient && j.Tries + 1 < _maxTries) { _s.SetJob(j.Id, "queued", e.Message, DateTime.UtcNow + (e.RetryAfter ?? TimeSpan.FromSeconds(Math.Min(900, 5 * Math.Pow(2, j.Tries)))), true); }
         catch (AiException e) when (e.Failure is AiFailure.NotConfigured or AiFailure.Disabled or AiFailure.OutOfAllowance or AiFailure.Unauthorised) { _s.SetJob(j.Id, "queued", e.Message, DateTime.UtcNow.AddMinutes(10)); }
         catch (AiException e) { _s.SetJob(j.Id, "review", e.Message, null, true); }
         SessionChanged?.Invoke(sub.SessionId);
+    }
+
+    /// <summary>The printed question and any printed scheme for the parts being marked. Never anything the student made.</summary>
+    List<byte[]> Pictures(Question q, List<Part> parts)
+    {
+        var names = (q.AsPrinted ? q.Stimulus.Select(b => b.Asset) : []).Concat(parts.SelectMany(p => p.Scheme?.Printed ?? []).Select(b => b.Asset)).OfType<string>().Distinct().ToList(); if (names.Count == 0) return [];
+        var pack = _s.Question(q.Id, q.Version)?.PackId; return pack == null ? [] : names.Select(n => _s.Asset(pack, n)).OfType<byte[]>().Take(6).ToList();
     }
 
     public void SelfMark(string session, Part p, IEnumerable<CriterionMark> ticks, int? levelMark, string? note, IEnumerable<LossCause>? causes = null)

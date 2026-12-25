@@ -30,7 +30,7 @@ static class Fx
 /// <summary>Stand-in for a model. Replies are controlled by the test.</summary>
 sealed class FakeAi(Func<MarkingRequest, CancellationToken, Task<MarkingReply>> f) : IAiProvider
 {
-    public int Calls; public string Name => "fake"; public bool Configured { get; set; } = true; public bool SupportsImages => false;
+    public int Calls; public string Name => "fake"; public bool Configured { get; set; } = true; public bool SupportsImages { get; init; }
     public Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { Interlocked.Increment(ref Calls); return f(r, ct); }
     public Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) => throw new NotSupportedException();
 }

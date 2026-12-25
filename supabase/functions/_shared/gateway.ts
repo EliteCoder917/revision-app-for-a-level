@@ -12,19 +12,21 @@ export async function handle(user: string, input: any, db: Db, env: Env, f: type
   if (typeof input?.requestId !== "string" || !/^[\w-]{8,100}$/.test(input.requestId)) return bad("requestId is missing.");
   if (!["mark", "generate", "test"].includes(input.operation)) return bad("Unknown operation.");
   if (typeof input.system !== "string" || typeof input.prompt !== "string" || input.system.length > 8000 || input.prompt.length > 60000) return bad("The request is empty or too long.");
+  const images: unknown = input.images ?? []; // pictures of a printed question, as base64 PNG
+  if (!Array.isArray(images) || images.length > 6 || images.some((x) => typeof x !== "string" || !x.startsWith("iVBORw0KGgo") || !/^[A-Za-z0-9+/=]+$/.test(x)) || images.reduce((n, x) => n + x.length, 0) > 6_000_000) return bad("The pictures can't be used.");
   const id = { p_user: user, p_request: input.requestId };
   const r = await db.rpc("reserve_request", { ...id, p_operation: input.operation, p_use_credit: false });
   if (!r.ok) { const [status, message] = refuse[r.code] ?? [500, "The request was refused."]; return { status, body: { code: r.code, message, nextReset: r.next_reset }, retryAfter: status === 429 ? 20 : undefined }; }
-  if (r.replay) return r.text ? { status: 200, body: { text: r.text, model: r.model, inputTokens: r.input_tokens, outputTokens: r.output_tokens, replay: true } } : { status: 410, body: { code: "expired", message: "That reply is no longer stored." } };
+  if (r.replay) return r.text ? { status: 200, body: { text: r.text, model: r.model, inputTokens: r.input_tokens, outputTokens: r.output_tokens, images: images.length, replay: true } } : { status: 410, body: { code: "expired", message: "That reply is no longer stored." } };
   let reply: Reply;
-  try { const ask: Ask = { system: input.system, prompt: input.prompt, schema: input.schema ?? undefined }; reply = (await db.provider()) === "gemini" ? await gemini(ask, env, f) : await openAiCompatible(ask, env, f); }
+  try { const ask: Ask = { system: input.system, prompt: input.prompt, schema: input.schema ?? undefined, images }; if (images.length && (await db.provider()) !== "gemini") throw new ProviderError("no_pictures", 400, "This AI can't read pictures."); reply = (await db.provider()) === "gemini" ? await gemini(ask, env, f) : await openAiCompatible(ask, env, f); }
   catch (e) { // failed calls cost nothing
     await db.rpc("release_request", id); if (e instanceof ProviderError && e.code === "free_limit") await db.rpc("close_day", {});
     const p = e instanceof ProviderError ? e : new ProviderError("provider_error", 502, "The AI provider failed.");
     return { status: p.status, body: { code: p.code, message: p.message }, retryAfter: p.retryAfter };
   }
   await db.rpc("settle_request", { ...id, p_model: reply.model, p_input: reply.inputTokens, p_output: reply.outputTokens, p_cost_micropence: cost(reply, env), p_text: reply.text });
-  return { status: 200, body: { ...reply } };
+  return { status: 200, body: { ...reply, images: images.length } };
 }
 
 /** Checks an HMAC-SHA256 signature over "timestamp.body", no more than five minutes old. */

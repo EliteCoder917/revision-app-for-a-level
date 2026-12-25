@@ -150,6 +150,10 @@ def within(toks: list[Tok], r) -> list[Tok]:
     """Tokens centred inside a cell. The page is only read once."""
     return [t for t in toks if r.x0 <= (t.x0 + t.x1) / 2 <= r.x1 and r.y0 <= (t.y0 + t.y1) / 2 <= r.y1]
 
+def is_mark(t: Tok) -> bool:
+    """Marks printed under a diagram, such as (3) or [3 marks], are never one of its labels."""
+    return bool(re.match(r"\s*\(\d+\)\s*$|\s*\(Total|\s*\[\d{1,2}(\s*marks?)?\]\s*$", t.text))
+
 def is_rule(t: Tok) -> bool:
     s = re.sub(r"\s", "", t.text)
     return len(s) >= 5 and set(s) <= set("._…")
@@ -419,12 +423,12 @@ def read_page(page, number: int, left: float = 58.0, margin: float = 0) -> PageL
         for t in toks:
             if id(t) in used or not t.text.strip() or t.maths and not b.contains(pymupdf.Point(t.x0, t.base)): continue
             mid = pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); inside = b.contains(mid)
-            if inside or zone.contains(mid) and t.x1 - t.x0 < 120 and t.x0 > left + 34 and not re.match(r"\s*\(\d+\)\s*$|\s*\(Total", t.text) and not any(k is not t and abs(k.base - t.base) < 2 and k.x0 < left + 34 and k.x1 > t.x0 - 60 and k.text.strip() for k in toks) and (t.italic or not re.match(r"^\s*[A-D]\s*$", t.text)):
+            if inside or zone.contains(mid) and t.x1 - t.x0 < 120 and t.x0 > left + 34 and not is_mark(t) and not any(k is not t and abs(k.base - t.base) < 2 and k.x0 < left + 34 and k.x1 > t.x0 - 60 and k.text.strip() for k in toks) and (t.italic or not re.match(r"^\s*[A-D]\s*$", t.text)):
                 labels.append(t); used.add(id(t))
         rect = pymupdf.Rect(b)
         for t in labels: rect |= pymupdf.Rect(t.x0, t.y0, t.x1, t.y1)
         for t in toks: # anything already inside the picture must not appear again as text
-            if id(t) not in used and t.x1 - t.x0 < 140 and rect.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)) and (t.italic or not re.fullmatch(r"\s*[A-D]\s*", t.text)): labels.append(t); used.add(id(t))
+            if id(t) not in used and t.x1 - t.x0 < 140 and rect.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)) and not is_mark(t) and (t.italic or not re.fullmatch(r"\s*[A-D]\s*", t.text)): labels.append(t); used.add(id(t))
         items.append(Figure(rect & page.rect, number, labels))
     items += lines_of([t for t in toks if id(t) not in used], number)
     if any("\ufffd" in t.text for t in toks): flags.add("unknown symbol")

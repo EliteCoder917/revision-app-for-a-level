@@ -40,13 +40,13 @@ public static class MarkingPrompt
 
     public static string User(MarkingRequest r)
     {
-        var b = new StringBuilder(); b.AppendLine($"QUESTION {r.Question.Number}"); foreach (var x in r.Question.Stimulus) Block(b, x);
+        var b = new StringBuilder(); b.AppendLine($"QUESTION {r.Question.Number}"); if (r.Images is { Count: > 0 }) b.AppendLine("The attached pictures show this question and its official mark scheme exactly as printed. Read the wording and the marking points from them, because the text below may be incomplete."); foreach (var x in r.Question.Stimulus) Block(b, x);
         foreach (var e in r.Earlier) b.AppendLine($"Earlier part {e.Label}: the student wrote <student_answer>{Clean(e.Answer)}</student_answer>{(e.Awarded is { } a ? $" (awarded {a})" : "")}");
         foreach (var p in r.Parts)
         {
             b.AppendLine().AppendLine($"PART id={p.Id} label={p.Label} marks={p.Marks}"); foreach (var x in p.Blocks) Block(b, x); var s = p.Scheme!;
             b.AppendLine("MARK SCHEME"); foreach (var c in s.Criteria) b.AppendLine($"- id={c.Id} marks={c.Marks} kind={c.Kind}{(c.DependsOn is { Count: > 0 } d ? " dependsOn=" + string.Join("+", d) : "")}{(c.Route != null ? " route=" + c.Route : "")}: {c.Text}");
-            if (Whole(s)) b.AppendLine($"No separate criteria. Use the notes and set levelMark from 0 to {p.Marks}."); foreach (var l in s.Levels ?? []) b.AppendLine($"- level {l.Level} ({l.Min}-{l.Max} marks): {l.Text}");
+            if (Whole(s)) b.AppendLine($"No separate criteria. Use the {(s.Printed is { Count: > 0 } ? "mark scheme picture" : "notes")} and set levelMark from 0 to {p.Marks}.{(r.Question.AsPrinted && p.Label != "" ? $" Mark only part {p.Label}." : "")}"); foreach (var l in s.Levels ?? []) b.AppendLine($"- level {l.Level} ({l.Min}-{l.Max} marks): {l.Text}");
             if (s.Value != null) b.AppendLine($"Expected value: {s.Value} {s.Unit} tolerance {s.Tolerance?.ToString() ?? "about 0.5%"}{(s.SigFigs is { } sf ? $", {sf} s.f." : "")}"); if (s.Expression != null) b.AppendLine($"Expected expression: {s.Expression}"); if (s.Notes != null) b.AppendLine("Notes: " + s.Notes);
             var a = r.Answers.TryGetValue(p.Id, out var ans) ? ans : new StudentResponse();
             b.AppendLine($"<student_answer part=\"{p.Id}\">").AppendLine(Clean(Render(a))).AppendLine("</student_answer>");
@@ -82,7 +82,7 @@ public static class MarkingValidator
         return parts.Select(p =>
         {
             PartMark Review(string why) => new() { PartId = p.Id, Max = p.Marks, Source = MarkSource.Ai, Model = model, NeedsReview = true, ReviewReason = why };
-            var m = raw.Parts.Where(x => x.PartId == p.Id).ToList(); if (m.Count != 1) return Review("The reply didn't cover this part."); var x = m[0]; var s = p.Scheme!; var crit = x.Criteria ?? [];
+            var m = raw.Parts.Where(x => x.PartId == p.Id).ToList(); if (m.Count != 1) return Review("The reply didn't cover this part."); var x = m[0]; var s = p.Scheme!; var crit = MarkingPrompt.Whole(s) ? [] : x.Criteria ?? []; // with one overall mark, any points the model lists are only its own notes
             if (crit.Select(c => c.Id).Distinct().Count() != crit.Count) return Review("The reply marked the same point twice.");
             foreach (var c in crit) { var def = s.Criteria.FirstOrDefault(d => d.Id == c.Id); if (def == null) return Review("The reply used a mark point that isn't in the scheme."); if (c.Awarded < 0 || c.Awarded > def.Marks) return Review("The reply gave more marks than a point is worth."); }
             foreach (var c in crit.Where(c => c.Awarded > 0)) foreach (var d in s.Criteria.First(z => z.Id == c.Id).DependsOn ?? []) if (crit.FirstOrDefault(z => z.Id == d) is not { Awarded: > 0 }) return Review("A mark was given without the point it depends on.");

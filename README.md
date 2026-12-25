@@ -30,12 +30,12 @@ You need the .NET 10 SDK. Python 3.12 is only for the import tool, and Node 24 o
 ```powershell
 dotnet test tests/Revision.Tests
 dotnet test tests/Revision.UiTests
-./build/pack.ps1 -Version 0.4.1
+./build/pack.ps1 -Version 0.5.0
 ```
 
 - The app: `artifacts/publish/Revise.exe`
 - Installer, portable zip and update files: `artifacts/release/`
-- `./build/pack.ps1 -Version 0.4.1 -Private` also builds in your own imported papers, for your PC only: `artifacts/private/`
+- `./build/pack.ps1 -Version 0.5.0 -Private` also builds in your own imported papers, for your PC only: `artifacts/private/`
 
 `artifacts/screens` has screenshots taken by the UI tests.
 

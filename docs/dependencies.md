@@ -11,6 +11,7 @@ Checked on 24 December 2026.
 | SQLite | bundled with SQLitePCLRaw | Public domain | Yes |
 | Velopack and `vpk` | 1.2.161 | MIT | Yes |
 | PyMuPDF | 2.3 | **AGPL 3.0** or commercial | No, import tool only |
+| winrt packages | 4.x | MIT | No, import tool only |
 | supabase-js | 2.x | MIT | No, server functions |
 | PGlite | 0.3.16 | Apache 2.0 | No, tests only |
 | xUnit | 2.9 | Apache 2.0 | No, tests only |

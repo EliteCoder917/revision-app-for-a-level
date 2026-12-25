@@ -29,12 +29,14 @@ def parse(path: Path, prefix: str):
                 if b.q is None or b.q["number"] != num:
                     if int(num) == 0 or int(num) > 60 or (b.questions or b.q) and int(num) != int((b.q or b.questions[-1])["number"]) + 1: continue
                     old, last = b.q, b.cur; root = new_part()
+                    tail = []
                     if old is not None: # background printed above a question's number belongs to that question
                         carry(last, root); moved = said(root)
+                        if root["blocks"]: cut = old.get("_mb", len(old.get("boxes", []))); tail = old["boxes"][cut:]; old["boxes"] = old["boxes"][:cut]
                         for w in moved:
                             if w in old["source"]: old["source"].remove(w)
                         close()
-                    b.q = {"number": num, "source": said(root), "root": root, "flags": set(page.flags), "page": n}; b.stack = [b.q["root"]]
+                    b.q = {"number": num, "source": said(root), "root": root, "flags": set(page.flags), "page": n, "boxes": tail + [(n, 46.0, it[0] + 4, 108.0, it[0] + 20)]}; b.stack = [b.q["root"]]
                 if sub:
                     have = [p["label"].split(".")[1] for p in b.stack[0]["parts"]]
                     if sub in have: continue
@@ -44,6 +46,7 @@ def parse(path: Path, prefix: str):
             if not isinstance(it, Line):
                 r = it.rect
                 if b.q is None or not isinstance(it, Table) and re.search(r"answer per question|CORRECT METHOD|completely fill", " ".join(t.text for t in it.labels)): continue
+                if isinstance(it, Table) or r.height > 16 and r.width > 26 and not (r.x0 > 440 and r.height < 24): b.see(n, it)
                 if isinstance(it, Table):
                     b.q["source"].extend(words(doc[n].get_textbox(r)))
                     if not table_options(b.cur, it.rows): b.cur["blocks"].append({"type": "table", "rows": it.rows, "headerRow": True})
@@ -52,8 +55,9 @@ def parse(path: Path, prefix: str):
             s = it.plain
             if b.q is None or SKIP.match(s) or (it.base < 75 or it.x0 > 470) and re.fullmatch(r"\d+", s): continue
             if re.fullmatch(r"\d{1,2}", s) and max(t.size for t in it.toks) < 10: b.q["flags"].add("stray number"); continue
-            m = MARK.search(s)
+            b.see(n, it); m = MARK.search(s)
             if m:
+                b.q["_mb"] = len(b.q["boxes"])
                 b.cur["marks"] = b.cur["marks"] or int(m[1]); b.cur.setdefault("_m", len(b.cur["blocks"])); keep = [t for t in it.toks if not re.search(r"\[?\s*\d* ?marks?\]?", t.text)]
                 if not "".join(t.text for t in keep).strip() or it.x0 > 380: continue
                 it = Line(keep, it.page, it.y0, it.y1, it.base, it.x0, it.x1); s = it.plain
@@ -81,7 +85,7 @@ def by_columns(page, n: int, edges: list[float], top: float, cur, out, rules):
             if c == 1: e["lines"].append(rich(l))
             elif c == len(cols) - 1 or re.fullmatch(r"\d{1,2}|.*AO\d.*", l.plain) and c >= len(cols) - 2: e["marks"] = e["marks"] or (int(l.plain) if l.plain.isdigit() else None)
             else: e["guidance"].append(rich(l))
-    for _, k in starts: out.setdefault(k, {"lines": [], "marks": None, "guidance": []})
+    for (y, k), nxt in zip(starts, [s for s, _ in starts[1:]] + [max((l.base for ls in cols for l in ls), default=page.rect.height - 60) + 8]): out.setdefault(k, {"lines": [], "marks": None, "guidance": []}).setdefault("boxes", []).append((n, edges[0], y, edges[-1], nxt))
     return starts[-1][1] if starts else cur
 
 def parse_scheme(path: Path) -> dict[tuple, dict]:
@@ -110,7 +114,7 @@ def parse_scheme(path: Path) -> dict[tuple, dict]:
                 texts = [" ".join(l.plain for l in ls) for ls in lines]; m = QID.match(texts[0])
                 if m: cur = (int(m[1]), m[2], None); out.setdefault(cur, {"lines": [], "marks": None, "guidance": []})
                 elif texts[0].strip().lower().startswith("question") or cur is None: continue
-                e = out[cur]
+                e = out[cur]; e.setdefault("boxes", []).append((n, cells[0].x0, min(c.y0 for c in cells), cells[-1].x1, max(c.y1 for c in cells)))
                 if len(texts) > 1 and re.match(r"^\s*[A-D]\s*(\(|$)", texts[1]): e["lines"] = [texts[1]] + e["lines"]; e["guidance"] += texts[2:]; continue # multiple choice key
                 body = [i for i in range(1 if m or len(texts[0]) < 9 else 0, len(cells))]; last = [i for i in body if cells[i].width < 75 and re.fullmatch(r"\s*\d{1,2}\s*|.*AO\d.*|\s*", texts[i])]
                 for i in last:

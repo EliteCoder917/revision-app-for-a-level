@@ -16,11 +16,13 @@ python -m venv .venv
 
 ## How questions are checked
 
-A question is only exported if its marks add up to the printed total, every part has a mark scheme, the symbols decode properly, all options are present and almost no wording is missing compared with the page. Everything else waits in the review queue.
+A question is rebuilt as text only if its marks add up, every part has a mark scheme, the symbols decode properly, all options are present and almost no wording is missing.
 
-Passing those checks isn't proof that a question is right. The app labels it as imported automatically until a person approves it.
+Anything else is **shown as printed**: a picture of just that question, without its answer lines, with the usual answer boxes. If its mark scheme couldn't be read either, that's shown as printed too. This keeps papers complete without showing wrong wording. Approving a rebuilt version in the review tool replaces the picture.
 
-Papers with questions still waiting are named "(18 questions)" and aren't graded, because the total would be wrong.
+A paper is complete when every question was found and the marks reach the full total. Otherwise it's marked "(part)" and isn't graded.
+
+Passing the checks isn't proof that a question is right. The app labels it as imported automatically until a person approves it.
 
 ## Symbols
 
@@ -28,7 +30,7 @@ Exam PDFs often store symbols under the wrong code. A minus sign can be saved as
 
 ## What it can't do yet
 
-- **Scanned papers** have no text to read. They're listed in `local-packs/inventory.csv` as needing OCR. No OCR model has been tested or added.
+- **Scanned papers:** Edexcel scans are read with the text recogniser built into Windows. Scans from other boards are listed in `local-packs/inventory.csv`.
 - **Layouts:** Edexcel A level, AQA and OCR Computer Science are supported. Other OCR subjects, WJEC, Eduqas, CAIE and Edexcel IAL need their own parsers.
 - **AQA Maths:** its fonts don't decode, so nothing is imported.
 - **Hard equations**, such as integrals and column vectors, are sent to review.

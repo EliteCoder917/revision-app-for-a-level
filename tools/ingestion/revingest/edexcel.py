@@ -25,6 +25,13 @@ class Builder:
         if b and b[-1]["type"] == "text" and line is not None and b[-1].get("_y") is not None and b[-1]["_p"] == line.page and 0 < line.base - b[-1]["_y"] < 17.5 and not s.startswith("•"):
             b[-1]["text"] += " " + s; b[-1]["_y"] = line.base
         else: b.append({"type": "text", "text": s, "_y": line.base if line else None, "_p": line.page if line else None})
+    def see(self, n: int, it, into: dict | None = None):
+        """Remembers where each piece of a question was printed."""
+        q = into if into is not None else self.q
+        if q is None: return
+        r = pymupdf.Rect(it.x0, it.y0, it.x1, it.y1) if isinstance(it, Line) else it.rect; q.setdefault("boxes", []).append((n, r.x0, r.y0, r.x1, r.y1))
+        if isinstance(it, Line): q.setdefault("plain", []).append(re.sub(r"[._…]{4,}", "", it.plain))
+        elif isinstance(it, Table): q.setdefault("plain", []).append("; ".join(" | ".join(r) for r in it.rows))
     def figure(self, f: Figure):
         name = f"{self.prefix}-{len(self.assets) + 1}.png"; self.assets[name] = crop(self.doc, f)
         words = " ".join(t.text.strip() for t in f.labels)[:200]
@@ -35,7 +42,7 @@ def parse(path: Path, prefix: str) -> tuple[list[dict], dict[str, bytes]]:
     def close(total: int):
         q = b.q
         if b.shared and int(q["number"]) in b.span: # information printed once for several questions is repeated for each
-            q["root"]["blocks"] = [dict(x) for x in b.shared["blocks"]] + q["root"]["blocks"]
+            q["root"]["blocks"] = [dict(x) for x in b.shared["blocks"]] + q["root"]["blocks"]; q["boxes"] = b.shared.get("boxes", []) + q.get("boxes", []); q["plain"] = b.shared.get("plain", []) + q.get("plain", [])
         finish(q, total); b.questions.append(q); b.q = None; b.stack = []
     for n in range(1, len(doc)):
         if doc[n].rotation: doc[n].remove_rotation()
@@ -47,9 +54,11 @@ def parse(path: Path, prefix: str) -> tuple[list[dict], dict[str, bytes]]:
                 if r: b.shared = new_part(); b.span = range(int(r[1]), int(r[2] or r[1]) + 1); b.stack = [b.shared]; continue
             if not isinstance(it, Line):
                 if b.q is None and b.shared is not None and b.stack and b.stack[0] is b.shared:
+                    b.see(n, it, b.shared)
                     if isinstance(it, Table): b.shared["blocks"].append({"type": "table", "rows": it.rows, "headerRow": True})
                     elif it.rect.height > 14: b.figure(it)
                 if b.q is None: continue
+                if isinstance(it, Table) or it.rect.height > 14: b.see(n, it)
                 b.q.setdefault("source", []).extend(words(doc[n].get_textbox(it.rect) if isinstance(it, Table) else ""))
                 if isinstance(it, Table):
                     if not table_options(b.cur, it.rows): b.cur["blocks"].append({"type": "table", "rows": it.rows, "headerRow": True})
@@ -65,13 +74,14 @@ def parse(path: Path, prefix: str) -> tuple[list[dict], dict[str, bytes]]:
             k = re.match(r"^\*?\s*(\d{1,2})\s*\.?(?=\s|$|\()", s)
             if b.q is None or (k and int(k[1]) == expected + 0 and b.q["number"] != k[1] and first.bold and it.x0 < 62):
                 if not (k and int(k[1]) == expected and it.x0 < 62 and first.bold):
-                    if b.stack and b.stack[0] is b.shared and not SKIP.match(s): b.text(rich(it), it)
+                    if b.stack and b.stack[0] is b.shared and not SKIP.match(s): b.see(n, it, b.shared); b.text(rich(it), it)
                     continue
                 if b.q is not None: b.q["flags"].add("no total"); close(sum(p["marks"] for p in walk(b.q["root"])))
-                b.q = {"number": k[1], "source": words(s), "root": new_part(), "flags": set(page.flags), "page": n}; b.stack = [b.q["root"]]; expected = int(k[1])
+                b.q = {"number": k[1], "source": words(s), "root": new_part(), "flags": set(page.flags), "page": n}; b.stack = [b.q["root"]]; expected = int(k[1]); b.see(n, it)
                 skip = len("".join(t.text for t in it.toks)) - len("".join(t.text for t in it.toks).lstrip().lstrip("*").lstrip()[len(k[1]):].lstrip(" ."))
                 s = s[k.end():].strip(); place(b, it, s, skip); continue
             if SKIP.match(s): continue
+            b.see(n, it)
             if re.fullmatch(r"\d{1,2}", s):
                 if 60 < it.base < 780: b.q["flags"].add("stray number")
                 continue
@@ -257,7 +267,7 @@ def parse_scheme(path: Path) -> dict[tuple, dict]:
                     if m[2]: a, r = m[2].lower(), None
                     if m[3]: r = m[3].lower()
                 if q is None: continue
-                e = out.setdefault((q, a, r), {"lines": [], "marks": None, "guidance": []})
+                e = out.setdefault((q, a, r), {"lines": [], "marks": None, "guidance": []}); e.setdefault("boxes", []).append((n, min(c.x0 for c in cells), min(c.y0 for c in cells), max(c.x1 for c in cells), max(c.y1 for c in cells)))
                 big = max(range(1 if len(cells) > 2 else 0, len(cells)), key=lambda i: cells[i].width)
                 for i, ls in enumerate(lines):
                     if i == 0 and m: continue

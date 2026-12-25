@@ -62,12 +62,12 @@ public sealed class GeminiProvider(HttpClient http, string? key, string model) :
     public const string DefaultModel = "gemini-3.5-flash-lite";
     public string Name => $"Google Gemini ({model})";
     public bool Configured => !string.IsNullOrWhiteSpace(key) && model != "";
-    public bool SupportsImages => false; // photos and drawings are never uploaded
-    async Task<(string text, int i, int o)> Ask(string system, string user, string? schema, CancellationToken ct)
+    public bool SupportsImages => true; // pictures of printed questions only: the student's own photos and drawings are never uploaded
+    async Task<(string text, int i, int o)> Ask(string system, string user, string? schema, IReadOnlyList<byte[]>? images, CancellationToken ct)
     {
         if (!Configured) throw new AiException(AiFailure.NotConfigured, "Add your Gemini key in Settings first.");
         var cfg = new JsonObject { ["temperature"] = 0, ["maxOutputTokens"] = 8192, ["responseMimeType"] = "application/json", ["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = "low" } }; if (schema != null) cfg["responseJsonSchema"] = JsonNode.Parse(schema);
-        var body = new JsonObject { ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = system }) }, ["contents"] = new JsonArray(new JsonObject { ["role"] = "user", ["parts"] = new JsonArray(new JsonObject { ["text"] = user }) }), ["generationConfig"] = cfg };
+        var body = new JsonObject { ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = system }) }, ["contents"] = new JsonArray(new JsonObject { ["role"] = "user", ["parts"] = new JsonArray([new JsonObject { ["text"] = user }, .. (images ?? []).Select(b => (JsonNode)new JsonObject { ["inlineData"] = new JsonObject { ["mimeType"] = "image/png", ["data"] = Convert.ToBase64String(b) } })]) }), ["generationConfig"] = cfg };
         var m = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent") { Content = JsonContent.Create(body) }; m.Headers.Add("x-goog-api-key", key!.Trim());
         var j = await Http.Json(http, m, TimeSpan.FromMinutes(2), ct, (s, e) => s switch
         {
@@ -81,8 +81,8 @@ public sealed class GeminiProvider(HttpClient http, string? key, string model) :
         if (t == "" || (string?)c?["finishReason"] is { } f and not "STOP") throw new AiException(AiFailure.BadResponse, "Gemini didn't return a complete reply.");
         var u = j["usageMetadata"]; return (t, (int?)u?["promptTokenCount"] ?? 0, ((int?)u?["candidatesTokenCount"] ?? 0) + ((int?)u?["thoughtsTokenCount"] ?? 0));
     }
-    public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var (t, i, o) = await Ask(MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, ct); return new(MarkingValidator.Validate(t, r.Parts, model), model, i, o); }
-    public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var (t, _, _) = await Ask(GenerationPrompt.System, GenerationPrompt.User(r), null, ct); return (GenerationPrompt.Parse(t, r, model), model); }
+    public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var (t, i, o) = await Ask(MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, r.Images, ct); return new(MarkingValidator.Validate(t, r.Parts, model), model, i, o); }
+    public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var (t, _, _) = await Ask(GenerationPrompt.System, GenerationPrompt.User(r), null, null, ct); return (GenerationPrompt.Parse(t, r, model), model); }
 }
 
 /// <summary>The shared service. Provider keys, limits and usage all live on the server.</summary>
@@ -90,13 +90,13 @@ public sealed class GatewayProvider(HttpClient http, AppConfig cfg, Func<Cancell
 {
     public string Name => "AI marking with your account";
     public bool Configured => cfg.CloudConfigured;
-    public bool SupportsImages => false; // photos are transcribed or self-marked, so handwriting isn't uploaded
-    async Task<JsonNode> Call(string op, string id, string system, string user, string? schema, CancellationToken ct)
+    public bool SupportsImages => true; // pictures of printed questions only: handwriting isn't uploaded
+    async Task<JsonNode> Call(string op, string id, string system, string user, string? schema, IReadOnlyList<byte[]>? images, CancellationToken ct)
     {
         if (!Configured) throw new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."); var t = await token(ct) ?? throw new AiException(AiFailure.Unauthorised, "Log in to use AI marking.");
-        var m = new HttpRequestMessage(HttpMethod.Post, cfg.SupabaseUrl.TrimEnd('/') + "/functions/v1/ai-gateway") { Content = JsonContent.Create(new JsonObject { ["requestId"] = id, ["operation"] = op, ["system"] = system, ["prompt"] = user, ["schema"] = schema == null ? null : JsonNode.Parse(schema) }) };
-        m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t); m.Headers.Add("apikey", cfg.SupabaseAnonKey); return await Http.Json(http, m, TimeSpan.FromMinutes(3), ct);
+        var m = new HttpRequestMessage(HttpMethod.Post, cfg.SupabaseUrl.TrimEnd('/') + "/functions/v1/ai-gateway") { Content = JsonContent.Create(new JsonObject { ["requestId"] = id, ["operation"] = op, ["system"] = system, ["prompt"] = user, ["schema"] = schema == null ? null : JsonNode.Parse(schema), ["images"] = new JsonArray((images ?? []).Select(b => (JsonNode)Convert.ToBase64String(b)).ToArray()) }) };
+        m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t); m.Headers.Add("apikey", cfg.SupabaseAnonKey); var j = await Http.Json(http, m, TimeSpan.FromMinutes(3), ct); if (images is { Count: > 0 } && (int?)j["images"] != images.Count) throw new AiException(AiFailure.BadResponse, "The marking service couldn't see the printed question. Mark this one yourself."); return j;
     }
-    public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var j = await Call("mark", r.RequestId, MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, ct); var model = (string?)j["model"] ?? "unknown"; return new(MarkingValidator.Validate((string?)j["text"] ?? "", r.Parts, model), model, (int?)j["inputTokens"] ?? 0, (int?)j["outputTokens"] ?? 0); }
-    public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var j = await Call("generate", r.RequestId, GenerationPrompt.System, GenerationPrompt.User(r), null, ct); var model = (string?)j["model"] ?? "unknown"; return (GenerationPrompt.Parse((string?)j["text"] ?? "", r, model), model); }
+    public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var j = await Call("mark", r.RequestId, MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, r.Images, ct); var model = (string?)j["model"] ?? "unknown"; return new(MarkingValidator.Validate((string?)j["text"] ?? "", r.Parts, model), model, (int?)j["inputTokens"] ?? 0, (int?)j["outputTokens"] ?? 0); }
+    public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var j = await Call("generate", r.RequestId, GenerationPrompt.System, GenerationPrompt.User(r), null, null, ct); var model = (string?)j["model"] ?? "unknown"; return (GenerationPrompt.Parse((string?)j["text"] ?? "", r, model), model); }
 }

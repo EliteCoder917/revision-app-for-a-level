@@ -1,6 +1,6 @@
 // AI providers. Runtime-neutral, so the same code runs in Supabase and in the tests.
 export type Reply = { text: string; model: string; inputTokens: number; outputTokens: number };
-export type Ask = { system: string; prompt: string; schema?: unknown };
+export type Ask = { system: string; prompt: string; schema?: unknown; images?: string[] };
 export type Env = (name: string) => string | undefined;
 export class ProviderError extends Error {
   code: string; status: number; retryAfter?: number;
@@ -42,7 +42,7 @@ export async function gemini(ask: Ask, env: Env, f: typeof fetch = fetch): Promi
   const key = env("GEMINI_API_KEY"), model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   if (!key) throw new ProviderError("not_configured", 503, "Set GEMINI_API_KEY.");
   const j = await send(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({
-    systemInstruction: { parts: [{ text: ask.system }] }, contents: [{ role: "user", parts: [{ text: ask.prompt }] }],
+    systemInstruction: { parts: [{ text: ask.system }] }, contents: [{ role: "user", parts: [{ text: ask.prompt }, ...(ask.images ?? []).map((data) => ({ inlineData: { mimeType: "image/png", data } }))] }],
     generationConfig: { temperature: 0, maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: "low" }, responseMimeType: "application/json", ...(ask.schema ? { responseJsonSchema: ask.schema } : {}) },
   }) }, Number(env("AI_TIMEOUT_MS")) || 120000, f);
   const c = j?.candidates?.[0], text = (c?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");

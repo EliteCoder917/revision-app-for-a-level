@@ -94,7 +94,7 @@ public static class PackFile
     }
     public static IEnumerable<Block> AllBlocks(Question q)
     {
-        static IEnumerable<Block> P(Part p) => p.Blocks.Concat(p.Response?.Options?.SelectMany(o => o.Blocks) ?? []).Concat(p.Parts?.SelectMany(P) ?? []).Concat(p.Scheme?.Solution ?? []);
+        static IEnumerable<Block> P(Part p) => p.Blocks.Concat(p.Response?.Options?.SelectMany(o => o.Blocks) ?? []).Concat(p.Parts?.SelectMany(P) ?? []).Concat(p.Scheme?.Solution ?? []).Concat(p.Scheme?.Printed ?? []);
         return q.Stimulus.Concat(q.Parts.SelectMany(P));
     }
 }

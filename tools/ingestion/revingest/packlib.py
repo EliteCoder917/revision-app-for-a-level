@@ -50,6 +50,7 @@ def blocks_of(part: dict):
     for p in part.get("parts") or []:
         yield from blocks_of(p)
     yield from (part.get("scheme") or {}).get("solution") or []
+    yield from (part.get("scheme") or {}).get("printed") or []
 
 def validate(pack: dict, assets: dict[str, bytes]) -> list[str]:
     e, ids, parts, topics = [], set(), set(), {t["id"] for t in pack["topics"]}

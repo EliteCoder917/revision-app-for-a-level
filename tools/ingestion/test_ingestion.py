@@ -122,3 +122,22 @@ def test_ocr_code_marks_and_labels(tmp_path):
     assert next(b["text"] for b in q["root"]["blocks"] if b["type"] == "code") == "for i = 1 to 3\n    total = total + i\nnext i"
     e = {(1, "a", None): {"lines": ["● Six", "● … because 1 + 2 + 3", "● On one line"], "marks": 2, "guidance": []}}
     assert [c["text"] for c in ocr.scheme_for(e, 1, "a", None, 2, None)["criteria"]] == ["Six … because 1 + 2 + 3", "On one line"] and ocr.scheme_for(e, 1, "a", None, 3, None) is None
+
+
+def test_a_question_shown_as_printed_keeps_its_drawing_and_drops_answer_lines():
+    from revingest import printed
+    d = pymupdf.open(); p = d.new_page(); p.insert_text((60, 100), "7 The graph shows a line.", fontsize=11); p.draw_line((150, 130), (150, 220)); p.draw_line((150, 220), (260, 220)); p.draw_line((150, 220), (250, 140)); p.insert_text((60, 260), "Find its gradient.", fontsize=11)
+    for y in range(300, 420, 24): p.draw_line((46, y), (549, y))
+    text = [(0, 60, 90, 200, 102), (0, 60, 250, 160, 262)]; got = printed.with_drawings(d, text, (0, 90), (0, 700)); extra = [b for b in got if b not in text]
+    assert len(extra) == 1 and 125 < extra[0][2] < 135 and 215 < extra[0][4] < 225  # the graph, and none of the lines to write on
+    q = {"total": 3, "boxes": got, "plain": ["The graph shows a line."]}; app = {"id": "x-q7", "number": "7", "topics": [], "parts": [{"id": "x-q7-a", "label": "", "marks": 3, "blocks": [{"type": "text", "text": "garbled"}], "response": {"type": "working"}, "scheme": {"criteria": [], "notes": "No mark scheme was matched."}}]}; assets = {}
+    out = printed.make(app, q, d, assets, {(7, None, None): {"boxes": [(0, 60, 90, 200, 102)]}}, d, {"unknown symbol"}); part = out["parts"][0]
+    assert out["asPrinted"] and part["marks"] == 3 and part["blocks"] == [] and part["scheme"]["printed"] and len(assets) == 2 and app["parts"][0]["blocks"]
+
+
+def test_marks_from_the_scheme_only_fix_a_paper_when_they_explain_everything():
+    from revingest.build import reconcile
+    from revingest.edexcel import new_part
+    def paper(*marks): return [{"number": str(i), "total": m, "root": {**new_part(), "marks": m}, "flags": set()} for i, m in enumerate(marks, 1)]
+    row = lambda e, q, a, r: e.get((q, a, r)); qs = paper(4, 0, 6); reconcile(qs, {(2, None, None): {"marks": 5}}, 15, row); assert [q["total"] for q in qs] == [4, 5, 6]
+    qs = paper(4, 0, 6); reconcile(qs, {(2, None, None): {"marks": 5}}, 20, row); assert [q["total"] for q in qs] == [4, 0, 6]  # five more are still missing, so nothing is assumed
