@@ -23,7 +23,6 @@ static class Http
                 (_, "gemini_disabled" or "provider_disabled") => new AiException(AiFailure.Disabled, "AI marking is switched off for this group."),
                 (_, "not_configured") => new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."),
                 (_, "out_of_allowance") => new AiException(AiFailure.OutOfAllowance, "You've used today's AI requests."),
-                (_, "payment_required") => new AiException(AiFailure.OutOfAllowance, "Your account pays for its own AI use. Add credit and allow it to be spent, under Account."),
                 (_, "out_of_credit") => new AiException(AiFailure.OutOfAllowance, "Your own credit has run out."),
                 (_, "spending_limit") => new AiException(AiFailure.OutOfAllowance, "This month's free requests have run out."),
                 (HttpStatusCode.TooManyRequests, _) => new AiException(AiFailure.RateLimited, "The AI service is busy. Your answer is queued.", retry ?? TimeSpan.FromSeconds(30)),

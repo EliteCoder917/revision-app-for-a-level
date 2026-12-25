@@ -11,7 +11,7 @@ About 15 minutes. The app works without this, so do it only when you want accoun
    To check addresses instead, keep it on, set the code length to 6, and paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password* under **Authentication > Emails**. The app needs the `{{ .Token }}` code, not a link.
 4. **Add an email sender (optional).** You only need one for email codes and **Forgot password**. Supabase's built-in sender only emails your own team, a few times an hour. Without one, nobody can reset a forgotten password in the app.
 5. **Connect the app.** Copy the project URL and the **publishable** (anon) key into `src/Revision.App/appsettings.json`, then build again. This key is meant to be public. Never put the secret or service-role key in the app: it refuses to start if you do.
-6. **Create your account first**, before sharing the app. The first account becomes the group owner. Approve friends in the app under **Account** to give them free requests.
+6. **Create your account first**, before sharing the app. The first account becomes the group owner. Approve friends in the app under **Account** to give them a share of the free AI requests. Anyone else can still sync, mark their own answers or use their own Gemini key.
 
 Accounts and sync now work. The steps below are only for shared AI marking.
 
@@ -63,23 +63,15 @@ Marking only works while your PC, the model and the tunnel are running. Otherwis
 
 The budget is split equally between approved members at midnight UK time. Any remainder rotates, so 500 requests between six people gives 84, 84, 83, 83, 83, 83 on day one and evens out over three days. Failed calls and repeats of the same request cost nothing.
 
-## Who can use the AI
+## Paid credit (switched off)
 
-| Account | Free requests | Own paid credit |
-| --- | --- | --- |
-| Approved by you | Yes, an equal share | Yes, after their free requests |
-| Not approved | None | Yes |
-| Removed by you | None | No |
-
-Anyone with the app can create an account. Until you approve them, they pay for all their AI use. Turning off **Let the group use the shared AI** stops it for everyone. If you remove someone who still has credit, refund it first.
-
-## Paid credit
+The app is free, so nothing about paying is shown. Running `update app_settings set topups_enabled = true;` turns this part on.
 
 Credit belongs to the person who paid. If someone gives you £20, only they can spend it.
 
 1. Take the payment yourself, for example by bank transfer.
 2. In the app, open **Account > Add credit someone has paid for**. Choose the person and enter the amount and a reference. The same reference can't be used twice.
-3. They tick **Spend my own credit on AI requests** under **Account**. Free requests are always used first.
+3. They tick **Use my own credit when free requests run out**. Free requests are always used first.
 
 - Each request takes its actual cost from that person's balance, worked out from `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`. Credit can't be spent until both are set.
 - 5p is set aside while a request runs, so the last 5p of a balance can't be used. Failed requests cost nothing.

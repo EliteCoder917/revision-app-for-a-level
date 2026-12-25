@@ -68,13 +68,11 @@ public sealed class Services : IDisposable
     {
         "local" => new OpenAiCompatibleProvider(Http, Uri.TryCreate(Store.Setting("app", "ai-url") ?? "http://localhost:11434/v1", UriKind.Absolute, out var u) ? u : null, Store.Setting("app", "ai-model") ?? "", timeout: TimeSpan.FromSeconds(int.TryParse(Store.Setting("app", "ai-timeout"), out var s) ? Math.Clamp(s, 10, 900) : 180)),
         "gemini" => new GeminiProvider(Http, GeminiKey, Store.Setting("app", "gemini-model") is { Length: > 0 } g ? g : GeminiProvider.DefaultModel),
-        "group" when Cloud.Current != null => Group(), _ => null
+        "group" when Cloud.Current != null => _gate, _ => null
     };
-    /// <summary>Spending credit is this person's own choice, remembered on this PC.</summary>
-    public bool SpendCredit { get => Profile is { } p && Store.Setting(p.Id, "use-credit") == "1"; set { if (Profile is { } p) Store.SetSetting(p.Id, "use-credit", value ? "1" : "0"); } }
-    GatewayProvider Group() { _gate.SpendCredit = SpendCredit; return _gate; }
     /// <summary>Kept in Windows Credential Manager, never in the database, backups, sync or logs.</summary>
     public string? GeminiKey { get => _creds.Read("gemini-key"); set { if (string.IsNullOrWhiteSpace(value)) _creds.Delete("gemini-key"); else _creds.Write("gemini-key", value.Trim()); } }
+    public bool SpendCredit { set => _gate.SpendCredit = value; }
 
     /// <summary>Checks the sample packs and every watched folder.</summary>
     public List<string> InstallBundled() => Install([Path.Combine(AppContext.BaseDirectory, "packs"), .. Library()]);
