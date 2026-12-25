@@ -1,13 +1,17 @@
 # Supabase setup
 
+This repository is already connected to the owner's project. Follow these steps to use your own.
+
 About 15 minutes. The app works without this, so do it only when you want accounts and sync.
 
 1. **Create a project** at [supabase.com](https://supabase.com). A London region keeps data in the UK.
 2. **Create the database.** Open **SQL Editor**, paste all of [`supabase/setup.sql`](../supabase/setup.sql) and press **Run**. It's safe to run again.
-3. **Turn on email codes.** In **Authentication > Sign In / Providers > Email**, keep **Confirm email** on and set the code length to 6. In **Authentication > Emails**, paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password*. The app needs the `{{ .Token }}` code, not a link.
-4. **Add an email sender.** Supabase's built-in sender only allows a few emails an hour, and only to your own team. Add an SMTP service in **Authentication > Emails > SMTP Settings** before your friends sign up.
+3. **Choose how sign-up works.** The simple way: in **Authentication > Sign In / Providers > Email**, turn **Confirm email** off. New accounts then work straight away with just an email and password. The catch is that people can sign up with an address that isn't theirs.
+
+   To check addresses instead, keep it on, set the code length to 6, and paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password* under **Authentication > Emails**. The app needs the `{{ .Token }}` code, not a link.
+4. **Add an email sender (optional).** You only need one for email codes and **Forgot password**. Supabase's built-in sender only emails your own team, a few times an hour. Without one, nobody can reset a forgotten password in the app.
 5. **Connect the app.** Copy the project URL and the **publishable** (anon) key into `src/Revision.App/appsettings.json`, then build again. This key is meant to be public. Never put the secret or service-role key in the app: it refuses to start if you do.
-6. **Create your account first.** The first verified account becomes the group owner. Approve friends in the app under **Account**.
+6. **Create your account first**, before sharing the app. The first account becomes the group owner. Approve friends in the app under **Account**.
 
 Accounts and sync now work. The steps below are only for shared AI marking.
 

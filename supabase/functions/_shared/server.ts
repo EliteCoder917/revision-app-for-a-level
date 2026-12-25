@@ -1,7 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import type { Db } from "./gateway.ts";
 export const env = (n: string) => Deno.env.get(n);
-export const admin = () => createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+/** Supabase supplies these itself. The older service_role key is only a fallback, because it's being retired in 2027. */
+const secret = () => { try { return JSON.parse(env("SUPABASE_SECRET_KEYS") ?? "{}").default ?? env("SUPABASE_SERVICE_ROLE_KEY")!; } catch { return env("SUPABASE_SERVICE_ROLE_KEY")!; } };
+export const admin = () => createClient(env("SUPABASE_URL")!, secret(), { auth: { persistSession: false } });
 export const json = (status: number, body: unknown, retryAfter?: number) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...(retryAfter ? { "retry-after": String(retryAfter) } : {}) } });
 /** The account comes from the session token, never from the request body. */
 export async function caller(req: Request): Promise<string | null> {

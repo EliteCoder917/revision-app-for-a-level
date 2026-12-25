@@ -29,7 +29,7 @@ public sealed partial class WelcomeVM : PageVM
     async Task Do(Func<Task> a) { if (Busy) return; Busy = true; Message = null; try { await a(); } catch (AuthException e) { if (e.Error == AuthError.NotVerified) { To("Verify"); Tell(e.Message); } else Fail(e.Message); } finally { Busy = false; } }
     string? CheckNew() => CloudClient.CheckPassword(Password) ?? (Password != Confirm ? "The passwords don't match." : null);
 
-    [RelayCommand] Task Register() => Do(async () => { if ((CloudClient.CheckEmail(Email) ?? CheckNew()) is { } e) { Fail(e); return; } await S.Cloud.SignUp(Email, Password); To("Verify"); _ = Cool(); });
+    [RelayCommand] Task Register() => Do(async () => { if ((CloudClient.CheckEmail(Email) ?? CheckNew()) is { } e) { Fail(e); return; } if (await S.Cloud.SignUp(Email, Password, Remember) is { } made) { Done(made); return; } To("Verify"); _ = Cool(); });
     [RelayCommand] Task LogIn() => Do(async () => { if (CloudClient.CheckEmail(Email) is { } e) { Fail(e); return; } if (Password == "") { Fail("Enter your password."); return; } Done(await S.Cloud.LogIn(Email, Password, Remember)); });
     [RelayCommand] Task Verify() => Do(async () => { if (Code.Trim().Length < 6) { Fail("Enter the 6-digit code from your email."); return; } Done(await S.Cloud.VerifyEmail(Email, Code, Remember)); });
     [RelayCommand(CanExecute = nameof(CanResend))] Task Resend() => Do(async () => { if (Step == Step.Code) await S.Cloud.ForgotPassword(Email); else await S.Cloud.Resend(Email); Tell("We've sent a new code. Older codes no longer work."); _ = Cool(); }); bool CanResend() => Cooldown == 0;

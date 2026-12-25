@@ -108,6 +108,13 @@ public class AiAndCloudTests
         using var s = Fx.NewStore(); var g = s.CreateProfile("Guest"); var a = s.CreateProfile("Account"); var q = Fx.Written("q1", 2); s.Import(Fx.Pack("k", [q]), "x"); await using var m = new MarkingService(s, () => null); var x = Fx.Session(s, g.Id, ["q1"]); m.Submit(x, q, Fx.Ans(q, "a"), 1, false, "s"); s.Correct(x.Id, "q1-p", Fx.Award("q1-p", 2, 2), "ok");
         Assert.True(s.ImportGuest(g.Id, a.Id) > 0); Assert.Equal(0, s.ImportGuest(g.Id, a.Id)); Assert.Single(s.Sessions(a.Id)); Assert.Single(s.Sessions(g.Id)); Assert.Equal(2, m.Outcome(s.Sessions(a.Id)[0]).total.Mark); Assert.True(s.PendingSync(a.Id) >= 3);
     }
+    [Fact]
+    public async Task Sign_up_logs_straight_in_when_no_email_code_is_needed()
+    {
+        const string session = """{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u9","email":"me@example.com"}}"""; var creds = new MemoryCredentials(); var c = new CloudClient(new HttpClient(new FakeHttp((_, _) => (HttpStatusCode.OK, session))), Cfg, creds);
+        Assert.Equal("u9", (await c.SignUp("me@example.com", "first-pass-1", true))!.UserId); Assert.NotNull(c.Current); Assert.NotNull(creds.Read("supabase")); Assert.DoesNotContain("first-pass-1", creds.Read("supabase"));
+        var waits = new CloudClient(new HttpClient(new FakeHttp((_, _) => (HttpStatusCode.OK, """{"id":"u9","email":"me@example.com"}"""))), Cfg, new MemoryCredentials()); Assert.Null(await waits.SignUp("me@example.com", "first-pass-1")); Assert.Null(waits.Current);
+    }
     [Fact] public void Secret_keys_are_refused_in_the_client() { var d = Fx.Dir(); File.WriteAllText(Path.Combine(d, "appsettings.json"), """{"supabaseUrl":"https://x.co","supabaseAnonKey":"sb_secret_abcdefghijklmnopqrstuv"}"""); Assert.Throws<InvalidOperationException>(() => AppConfig.Load(d)); }
     [Fact] public void Windows_credential_store_round_trips_long_tokens() { var c = new WindowsCredentials("ReviseTest-" + Guid.NewGuid().ToString("n")); var v = new string('é', 3000); try { c.Write("a", v); Assert.Equal(v, c.Read("a")); } finally { c.Delete("a"); } Assert.Null(c.Read("a")); }
     [Theory] [InlineData("bad", false)] [InlineData("a@b.co", true)] public void Email_check(string e, bool ok) => Assert.Equal(ok, CloudClient.CheckEmail(e) == null);

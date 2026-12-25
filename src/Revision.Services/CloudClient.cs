@@ -51,7 +51,9 @@ public sealed partial class CloudClient(HttpClient http, AppConfig cfg, ICredent
     AuthSession Take(JsonNode? j) { if (j?["access_token"] == null) throw new AuthException(AuthError.Other, "The account service sent an unexpected reply."); return new AuthSession { AccessToken = (string)j["access_token"]!, RefreshToken = (string)j["refresh_token"]!, Expires = DateTime.UtcNow.AddSeconds((int?)j["expires_in"] ?? 3600), UserId = (string)j["user"]!["id"]!, Email = (string?)j["user"]!["email"] ?? "" }; }
     void Keep(AuthSession s) { _s = s; if (_remember) creds.Write(Slot, Json.To(s)); }
 
-    public Task SignUp(string email, string password, CancellationToken ct = default) => Send(HttpMethod.Post, "/auth/v1/signup", new { email = email.Trim(), password }, null, ct);
+    /// <summary>Returns a session when the project doesn't ask new accounts to verify their email, or null when a code is on its way.</summary>
+    public async Task<AuthSession?> SignUp(string email, string password, bool remember = false, CancellationToken ct = default)
+    { var j = await Send(HttpMethod.Post, "/auth/v1/signup", new { email = email.Trim(), password }, null, ct); if (j?["access_token"] == null) return null; var s = Take(j); _remember = remember; if (!remember) creds.Delete(Slot); Keep(s); return s; }
     /// <summary>The server checks the code; only its reply signs the student in.</summary>
     public async Task<AuthSession> VerifyEmail(string email, string code, bool remember, CancellationToken ct = default) { var s = Take(await Send(HttpMethod.Post, "/auth/v1/verify", new { type = "signup", email = email.Trim(), token = code.Trim() }, null, ct)); _remember = remember; Keep(s); return s; }
     public Task Resend(string email, CancellationToken ct = default) => Send(HttpMethod.Post, "/auth/v1/resend", new { type = "signup", email = email.Trim() }, null, ct);
