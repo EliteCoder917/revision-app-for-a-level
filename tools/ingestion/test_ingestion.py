@@ -104,3 +104,21 @@ def test_answer_prompts_stay_with_their_own_part():
     from revingest.edexcel import starts_background as s
     assert s("Given that") and s("Priya timed how long each candle burned in a sealed jar.")
     assert not s("the height of the ramp and the average speed of the trolley") and not s("Colours of the first pair Red-topped, long-stemmed, × Blue-topped, short-stemmed") and not s("Answer kg")
+
+
+def test_table_borders_are_not_fraction_bars():
+    from revingest.layout import bars
+    page = pymupdf.open().new_page(); page.draw_line((100, 100), (160, 100)); page.draw_line((200, 100), (260, 100)); page.draw_line((200, 100), (200, 140))
+    assert [round(b.x0) for b in bars(page)] == [100]
+
+
+def test_ocr_code_marks_and_labels(tmp_path):
+    from revingest import ocr
+    from revingest.edexcel import walk
+    d = pymupdf.open(); d.new_page(); p = d.new_page(); w = lambda x, y, s, f="helv": p.insert_text((x, y), s, fontname=f, fontsize=11)
+    w(50, 90, "1", "hebo"); w(72, 90, "This program adds numbers."); w(72, 110, "for i = 1 to 3", "cour"); w(98, 124, "total = total + i", "cour"); w(72, 138, "next i", "cour"); w(72, 170, "(a)*", "hebo"); w(95, 170, "State what the program prints."); w(95, 190, "." * 60); w(530, 190, "[2]", "hebo"); w(72, 220, "(b)", "hebo"); w(95, 220, "Name the type of loop used."); w(530, 220, "[1]", "hebo"); w(200, 260, "END OF QUESTION PAPER", "hebo")
+    f = tmp_path / "q.pdf"; d.save(f); qs, _ = ocr.parse(f, "x"); q = qs[0]
+    assert len(qs) == 1 and q["total"] == 3 and [(x["label"], x["marks"]) for x in walk(q["root"])] == [("(a)", 2), ("(b)", 1)]
+    assert next(b["text"] for b in q["root"]["blocks"] if b["type"] == "code") == "for i = 1 to 3\n    total = total + i\nnext i"
+    e = {(1, "a", None): {"lines": ["● Six", "● … because 1 + 2 + 3", "● On one line"], "marks": 2, "guidance": []}}
+    assert [c["text"] for c in ocr.scheme_for(e, 1, "a", None, 2, None)["criteria"]] == ["Six … because 1 + 2 + 3", "On one line"] and ocr.scheme_for(e, 1, "a", None, 3, None) is None

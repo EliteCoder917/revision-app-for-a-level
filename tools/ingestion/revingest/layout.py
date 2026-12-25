@@ -19,7 +19,7 @@ OPS = set("=+−-–×÷<>≤≥≠±≈∝→⇒()[]/.,|:°·∈≡ \u2009\u200
 
 @dataclass
 class Tok:
-    text: str; x0: float; y0: float; x1: float; y1: float; base: float; size: float; italic: bool = False; bold: bool = False; maths: str | None = None
+    text: str; x0: float; y0: float; x1: float; y1: float; base: float; size: float; italic: bool = False; bold: bool = False; maths: str | None = None; mono: bool = False
 
 @dataclass
 class Line:
@@ -52,7 +52,7 @@ def clean(s: str, font: str) -> str:
             out.append(SYMBOL[o])
         elif ch in "\t\u00a0\u2002\u2003\u2009\u200a\u2005\u202f":
             out.append(" ")
-        elif o == 3: out.append(" ")
+        elif o in (3, 8): out.append(" ")
         elif o < 32 and o not in (7, 9, 10, 13): out.append("\ufffd") # a character the font can't name: never drop it silently
         elif ch in "\u00ad\u200b\ufeff" or o < 32:
             continue
@@ -60,7 +60,7 @@ def clean(s: str, font: str) -> str:
             out.append("-")
         else:
             out.append(ch)
-    return "".join(out)
+    return re.sub("\ufffd{5,}", lambda m: "_" * len(m[0]), "".join(out)) # a long run of unnamed characters is a dotted answer line
 
 FLAGS = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_CID_FOR_UNKNOWN_UNICODE | pymupdf.TEXT_MEDIABOX_CLIP
 _seen: dict[str, dict] = {}
@@ -95,7 +95,7 @@ def tokens(page, clip=None) -> list[Tok]:
                 if not t:
                     continue
                 x0, y0, x1, y1 = s["bbox"]
-                toks.append(Tok(t, x0, y0, x1, y1, s["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f))
+                toks.append(Tok(t, x0, y0, x1, y1, s["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
     return join_brackets(toks, page) if letters else toks
 
 STACKS = {"⎛⎜⎝": "(", "⎞⎟⎠": ")", "⎡⎢⎣": "[", "⎤⎥⎦": "]", "⎧⎪⎨⎩": "{", "⎫⎪⎬⎭": "}", "⌠⎮⌡": "∫"}
@@ -155,8 +155,13 @@ def is_rule(t: Tok) -> bool:
     return len(s) >= 5 and set(s) <= set("._…")
 
 def bars(page, clip=None) -> list[pymupdf.Rect]:
-    out = []
-    for d in page.get_drawings():
+    out = []; drawn = page.get_drawings(); posts = [] # vertical lines, as (x, top, bottom)
+    for d in drawn:
+        for it in d["items"]:
+            if it[0] == "l" and abs(it[1].x - it[2].x) < 0.6 and abs(it[1].y - it[2].y) > 6: posts.append((it[1].x, min(it[1].y, it[2].y), max(it[1].y, it[2].y)))
+            elif it[0] == "re" and it[1].width < 1.6 and it[1].height > 6: posts.append(((it[1].x0 + it[1].x1) / 2, it[1].y0, it[1].y1))
+            elif it[0] == "re" and it[1].height > 6: posts += [(it[1].x0, it[1].y0, it[1].y1), (it[1].x1, it[1].y0, it[1].y1)]
+    for d in drawn:
         for it in d["items"]:
             if it[0] == "l" and abs(it[1].y - it[2].y) < 0.6:
                 r = pymupdf.Rect(min(it[1].x, it[2].x), it[1].y, max(it[1].x, it[2].x), it[1].y)
@@ -164,7 +169,7 @@ def bars(page, clip=None) -> list[pymupdf.Rect]:
                 r = pymupdf.Rect(it[1].x0, (it[1].y0 + it[1].y1) / 2, it[1].x1, (it[1].y0 + it[1].y1) / 2)
             else:
                 continue
-            if 3 < r.width < 260 and (clip is None or clip.y0 <= r.y0 <= clip.y1):
+            if 3 < r.width < 260 and (clip is None or clip.y0 <= r.y0 <= clip.y1) and not any(min(abs(x - r.x0), abs(x - r.x1)) < 1.8 and y0 - 1.5 < r.y0 < y1 + 1.5 for x, y0, y1 in posts): # a line that meets an upright is a table border, not a fraction bar
                 out.append(r)
     return sorted(out, key=lambda r: r.width)
 

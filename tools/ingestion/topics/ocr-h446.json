@@ -1,0 +1,543 @@
+{
+ "course": "computer science",
+ "note": "Topic names are short labels. Keywords are original.",
+ "topics": [
+  {
+   "id": "cs-1",
+   "name": "Processors, input, output and storage",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-1.1",
+   "name": "Processor structure and performance",
+   "level": "subtopic",
+   "parent": "cs-1",
+   "keywords": [
+    "alu",
+    "control unit",
+    "register",
+    "program counter",
+    "accumulator",
+    "mar",
+    "mdr",
+    "cir",
+    "fetch",
+    "decode",
+    "execute",
+    "pipelin",
+    "clock speed",
+    "cores",
+    "cache",
+    "von neumann",
+    "harvard",
+    "data bus",
+    "address bus"
+   ]
+  },
+  {
+   "id": "cs-1.2",
+   "name": "Types of processor",
+   "level": "subtopic",
+   "parent": "cs-1",
+   "keywords": [
+    "cisc",
+    "risc",
+    "gpu",
+    "graphics processing",
+    "multicore",
+    "parallel system",
+    "co-processor"
+   ]
+  },
+  {
+   "id": "cs-1.3",
+   "name": "Input, output and storage devices",
+   "level": "subtopic",
+   "parent": "cs-1",
+   "keywords": [
+    "input device",
+    "output device",
+    "magnetic stor",
+    "flash stor",
+    "optical",
+    "ram",
+    "rom",
+    "virtual storage",
+    "solid state",
+    "hard disk",
+    "storage device",
+    "barcode",
+    "sensor",
+    "actuator"
+   ]
+  },
+  {
+   "id": "cs-2",
+   "name": "Software and software development",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-2.1",
+   "name": "Operating systems",
+   "level": "subtopic",
+   "parent": "cs-2",
+   "keywords": [
+    "operating system",
+    "paging",
+    "segmentation",
+    "virtual memory",
+    "interrupt",
+    "scheduling",
+    "round robin",
+    "first come first served",
+    "shortest job",
+    "multi-level feedback",
+    "shortest remaining",
+    "distributed",
+    "embedded",
+    "multi-tasking",
+    "multi-user",
+    "real time",
+    "bios",
+    "device driver",
+    "virtual machine",
+    "intermediate code"
+   ]
+  },
+  {
+   "id": "cs-2.2",
+   "name": "Applications and translators",
+   "level": "subtopic",
+   "parent": "cs-2",
+   "keywords": [
+    "utilit",
+    "open source",
+    "closed source",
+    "compiler",
+    "interpreter",
+    "assembler",
+    "lexical",
+    "syntax analysis",
+    "code generation",
+    "optimisation",
+    "linker",
+    "loader",
+    "librar",
+    "application software"
+   ]
+  },
+  {
+   "id": "cs-2.3",
+   "name": "Software development methods",
+   "level": "subtopic",
+   "parent": "cs-2",
+   "keywords": [
+    "waterfall",
+    "agile",
+    "extreme programming",
+    "spiral",
+    "rapid application",
+    "feasibility",
+    "life cycle",
+    "methodolog"
+   ]
+  },
+  {
+   "id": "cs-2.4",
+   "name": "Programming paradigms and languages",
+   "level": "subtopic",
+   "parent": "cs-2",
+   "keywords": [
+    "procedural",
+    "assembly",
+    "little man",
+    "lmc",
+    "immediate addressing",
+    "direct addressing",
+    "indirect addressing",
+    "indexed addressing",
+    "object-oriented",
+    "object oriented",
+    "class",
+    "inheritance",
+    "encapsulation",
+    "polymorphism",
+    "constructor",
+    "attribute",
+    "method"
+   ]
+  },
+  {
+   "id": "cs-3",
+   "name": "Exchanging data",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-3.1",
+   "name": "Compression, encryption and hashing",
+   "level": "subtopic",
+   "parent": "cs-3",
+   "keywords": [
+    "compress",
+    "lossy",
+    "lossless",
+    "run length",
+    "dictionary coding",
+    "encrypt",
+    "symmetric",
+    "asymmetric",
+    "public key",
+    "private key",
+    "hash"
+   ]
+  },
+  {
+   "id": "cs-3.2",
+   "name": "Databases",
+   "level": "subtopic",
+   "parent": "cs-3",
+   "keywords": [
+    "database",
+    "relational",
+    "flat file",
+    "primary key",
+    "foreign key",
+    "secondary key",
+    "entity",
+    "normal form",
+    "normalis",
+    "sql",
+    "select",
+    "join",
+    "referential integrity",
+    "transaction",
+    "acid",
+    "record locking",
+    "redundan",
+    "index"
+   ]
+  },
+  {
+   "id": "cs-3.3",
+   "name": "Networks",
+   "level": "subtopic",
+   "parent": "cs-3",
+   "keywords": [
+    "network",
+    "protocol",
+    "tcp",
+    "ip address",
+    "dns",
+    "lan",
+    "wan",
+    "packet",
+    "circuit switch",
+    "firewall",
+    "prox",
+    "client server",
+    "peer to peer",
+    "router",
+    "switch",
+    "mac address",
+    "layer"
+   ]
+  },
+  {
+   "id": "cs-3.4",
+   "name": "Web technologies",
+   "level": "subtopic",
+   "parent": "cs-3",
+   "keywords": [
+    "html",
+    "css",
+    "javascript",
+    "search engine",
+    "pagerank",
+    "server side",
+    "client side",
+    "web page",
+    "website"
+   ]
+  },
+  {
+   "id": "cs-4",
+   "name": "Data types, data structures and algorithms",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-4.1",
+   "name": "Data types and number systems",
+   "level": "subtopic",
+   "parent": "cs-4",
+   "keywords": [
+    "binary",
+    "hexadecimal",
+    "denary",
+    "two's complement",
+    "sign and magnitude",
+    "floating point",
+    "mantissa",
+    "exponent",
+    "bitwise",
+    "mask",
+    "shift",
+    "ascii",
+    "unicode",
+    "character set",
+    "data type",
+    "normalised floating"
+   ]
+  },
+  {
+   "id": "cs-4.2",
+   "name": "Data structures",
+   "level": "subtopic",
+   "parent": "cs-4",
+   "keywords": [
+    "array",
+    "record",
+    "list",
+    "tuple",
+    "linked list",
+    "graph",
+    "stack",
+    "queue",
+    "tree",
+    "binary search tree",
+    "hash table",
+    "pointer",
+    "push",
+    "pop",
+    "enqueue",
+    "dequeue",
+    "traversal"
+   ]
+  },
+  {
+   "id": "cs-4.3",
+   "name": "Boolean algebra and logic",
+   "level": "subtopic",
+   "parent": "cs-4",
+   "keywords": [
+    "logic gate",
+    "boolean",
+    "karnaugh",
+    "truth table",
+    "de morgan",
+    "d type",
+    "d-type",
+    "flip flop",
+    "flip-flop",
+    "half adder",
+    "full adder",
+    "simplif",
+    "logic circuit"
+   ]
+  },
+  {
+   "id": "cs-5",
+   "name": "Legal, moral, cultural and ethical issues",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-5.1",
+   "name": "Computing law",
+   "level": "subtopic",
+   "parent": "cs-5",
+   "keywords": [
+    "data protection",
+    "computer misuse",
+    "copyright design",
+    "copyright, design",
+    "regulation of investigatory",
+    "legislation",
+    "act 1988",
+    "act 1990",
+    "act 1998",
+    "act 2000"
+   ]
+  },
+  {
+   "id": "cs-5.2",
+   "name": "Moral and ethical issues",
+   "level": "subtopic",
+   "parent": "cs-5",
+   "keywords": [
+    "moral",
+    "ethic",
+    "artificial intelligence",
+    "automated decision",
+    "environment",
+    "censorship",
+    "monitor behaviour",
+    "privacy",
+    "cultural",
+    "workforce",
+    "offensive",
+    "piracy",
+    "layout, colour"
+   ]
+  },
+  {
+   "id": "cs-6",
+   "name": "Computational thinking",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-6.1",
+   "name": "Thinking abstractly and ahead",
+   "level": "subtopic",
+   "parent": "cs-6",
+   "keywords": [
+    "abstract",
+    "precondition",
+    "pre-condition",
+    "reusab",
+    "inputs and outputs",
+    "caching",
+    "prefetch"
+   ]
+  },
+  {
+   "id": "cs-6.2",
+   "name": "Thinking procedurally and logically",
+   "level": "subtopic",
+   "parent": "cs-6",
+   "keywords": [
+    "decompos",
+    "sub-procedure",
+    "structure diagram",
+    "hierarchy",
+    "decision point",
+    "top-down",
+    "flowchart"
+   ]
+  },
+  {
+   "id": "cs-6.3",
+   "name": "Thinking concurrently",
+   "level": "subtopic",
+   "parent": "cs-6",
+   "keywords": [
+    "concurren",
+    "parallel",
+    "simultaneous"
+   ]
+  },
+  {
+   "id": "cs-7",
+   "name": "Problem solving and programming",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-7.1",
+   "name": "Programming techniques",
+   "level": "subtopic",
+   "parent": "cs-7",
+   "keywords": [
+    "iteration",
+    "selection",
+    "sequence",
+    "recursi",
+    "global variable",
+    "local variable",
+    "parameter",
+    "by value",
+    "by reference",
+    "modular",
+    "function",
+    "procedure",
+    "ide",
+    "debug",
+    "breakpoint",
+    "stepping",
+    "variable watch",
+    "constant",
+    "loop"
+   ]
+  },
+  {
+   "id": "cs-7.2",
+   "name": "Computational methods",
+   "level": "subtopic",
+   "parent": "cs-7",
+   "keywords": [
+    "divide and conquer",
+    "backtracking",
+    "data mining",
+    "heuristic",
+    "performance modelling",
+    "pipelining",
+    "visualisation",
+    "big data"
+   ]
+  },
+  {
+   "id": "cs-8",
+   "name": "Algorithms",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "cs-8.1",
+   "name": "Complexity",
+   "level": "subtopic",
+   "parent": "cs-8",
+   "keywords": [
+    "big o",
+    "complexity",
+    "logarithmic",
+    "polynomial",
+    "exponential",
+    "linear time",
+    "constant time",
+    "best case",
+    "worst case",
+    "average case",
+    "efficien"
+   ]
+  },
+  {
+   "id": "cs-8.2",
+   "name": "Sorting and searching",
+   "level": "subtopic",
+   "parent": "cs-8",
+   "keywords": [
+    "bubble sort",
+    "insertion sort",
+    "merge sort",
+    "quick sort",
+    "binary search",
+    "linear search",
+    "pivot",
+    "sort"
+   ]
+  },
+  {
+   "id": "cs-8.3",
+   "name": "Path finding and tree algorithms",
+   "level": "subtopic",
+   "parent": "cs-8",
+   "keywords": [
+    "dijkstra",
+    "a* ",
+    "a star",
+    "shortest path",
+    "shortest route",
+    "depth-first",
+    "depth first",
+    "breadth-first",
+    "breadth first",
+    "post-order",
+    "heuristic"
+   ]
+  }
+ ]
+}

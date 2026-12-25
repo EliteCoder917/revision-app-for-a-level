@@ -52,7 +52,6 @@ public class JourneyUiTests
         Assert.False(s.Provider()!.Configured); Host.All<PasswordBox>(w).First(b => b.IsVisible).Password = key; Host.Pump(); set.SaveAiCommand.Execute(null); Host.Pump(); Host.Shot(w, "52-settings-gemini"); Assert.True(s.Provider()!.Configured); Assert.True(set.HasKey); Assert.Equal(key, s.GeminiKey);
         s.Store.Db.BackupTo(System.IO.Path.Combine(dir, "copy.db")); foreach (var f in System.IO.Directory.GetFiles(dir)) { using var r = new System.IO.StreamReader(new System.IO.FileStream(f, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite), System.Text.Encoding.Latin1); Assert.DoesNotContain(key, r.ReadToEnd()); }
         set.RemoveKeyCommand.Execute(null); Assert.Null(s.GeminiKey); Assert.False(s.Provider()!.Configured);
-        vm.Open("Account"); Host.Pump(); var acc = (AccountVM)vm.Page!; acc.Members.Add(new("1", "owner@example.com", "owner", "active")); acc.Members.Add(new("2", "friend@example.com", "member", "active")); acc.Members.Add(new("3", "guest@example.com", "member", "pending")); acc.IsAdmin = true; acc.Payer = acc.Members[1]; acc.Paid = "20"; acc.PaidRef = "Bank transfer 25 Dec"; Host.Pump(); Host.Shot(w, "53-account-group"); bool Paying() => Host.All<Button>(w).Any(b => b.IsVisible && b.Content as string == "Add credit"); Assert.False(Paying()); acc.ShowCredit = true; Host.Pump(); Assert.True(Paying()); // nothing about paying shows until top-ups are switched on
     });
 
     sealed class Accounts : System.Net.Http.HttpMessageHandler

@@ -15,4 +15,16 @@ public class PackShots
         foreach (var id in ids) { SessionVM.Start(vm, [id], id); var se = (SessionVM)vm.Page!; Host.Pump(); var q = se.Current!; q.SplitStimulus = false; var v = new QuestionView { DataContext = q, Width = 720, Margin = new Thickness(16) }; var host = new Window { Content = new ScrollViewer { Content = v, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden }, Width = 780, Height = 4000, Left = -6000, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false }; host.Show(); Host.Pump(60); Host.Shot(v, "pack-" + id, 1); host.Close(); vm.Back(); Host.Pump(); }
         Host.Close(s, w);
     });
+
+    /// <summary>Starts the app with private packs, as an owner's own installer does. Only runs when REVISE_PRIVATE_PACKS names their folder.</summary>
+    [Fact]
+    public void Private_packs_load_by_themselves_and_originals_open() => Host.Run(() =>
+    {
+        if (Environment.GetEnvironmentVariable("REVISE_PRIVATE_PACKS") is not { Length: > 0 } packs) return; var root = Environment.GetEnvironmentVariable("REVISE_PRIVATE_PAPERS"); var cfg = new Services.AppConfig { PapersFolder = root };
+        var (s, w, vm) = Host.Open(Host.TempDir(), c: cfg); cfg.LibraryFolders.Add(packs); var clock = System.Diagnostics.Stopwatch.StartNew(); s.Start(); var started = clock.ElapsedMilliseconds; vm.Open("Resources"); w.Hide(); w.Show(); s.Profile = s.Store.CreateProfile("Sam"); vm.SignIn(s.Profile);
+        foreach (var (b, spec) in new[] { ("ocr", "h446"), ("edexcel", "9ma0"), ("edexcel", "9ph0") }) s.Store.SaveCourse(new Revision.Data.StudentCourse { ProfileId = s.Profile.Id, Info = App.ViewModels.Catalogue.All.First(c => c.Id == $"{b}-{spec}"), Target = "A", ExamDate = new DateTime(2027, 6, 1) }); vm.RefreshCourses(); vm.Open("Subjects"); Host.Pump(40); Host.Shot(w, "60-subjects-loading");
+        var ready = clock.ElapsedMilliseconds; long worst = 0; while (s.Installing && clock.Elapsed.TotalSeconds < 100) { var t = System.Diagnostics.Stopwatch.StartNew(); Host.Pump(20); worst = Math.Max(worst, t.ElapsedMilliseconds); } Host.Pump(100); var secs = clock.Elapsed.TotalSeconds; vm.Open("Subjects"); Host.Shot(w, "61-subjects"); vm.Open("Resources"); Host.Shot(w, "62-resources");
+        vm.Course = vm.Courses.First(c => c.Info.Specification == "H446"); vm.Open("Past papers"); Host.Shot(w, "63-cs-papers"); vm.Open("Original papers"); Host.Shot(w, "64-originals"); var o = (App.ViewModels.OriginalsVM)vm.Page!; var qs = s.Store.Questions("ocr-h446");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(Host.Shots, "private.txt"), $"{secs:0.0}s to load, start {started}ms, first page {ready}ms, longest pause {worst}ms, {s.Store.Packs().Count} packs, {qs.Count} CS questions, {s.Store.Boundaries().Count} boundary sets, {o.Groups.Sum(g => g.Rows.Sum(r => r.Files.Count))} originals"); Assert.False(s.Installing); Assert.True(qs.Count > 100);
+    });
 }

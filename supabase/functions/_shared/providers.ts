@@ -37,7 +37,7 @@ export const MAX_OUTPUT = 8192;
 
 /** Google Gemini over REST. ALLOW_GEMINI=true here and allow_gemini in the database both have to be on, so either one switches it off. */
 export async function gemini(ask: Ask, env: Env, f: typeof fetch = fetch): Promise<Reply> {
-  if (env("ALLOW_GEMINI") !== "true") throw new ProviderError("gemini_disabled", 403, "Gemini is switched off for this group.");
+  if (env("ALLOW_GEMINI") !== "true") throw new ProviderError("gemini_disabled", 403, "Gemini is switched off at the moment.");
   const key = env("GEMINI_API_KEY"), model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   if (!key) throw new ProviderError("not_configured", 503, "Set GEMINI_API_KEY.");
   const j = await send(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({

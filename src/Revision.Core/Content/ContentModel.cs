@@ -12,7 +12,7 @@ public static class Json
 
 /// <summary>Where the content came from. Generated and example material is always labelled in the UI.</summary>
 public enum Provenance { Original, PastPaper, Generated, Example }
-public enum BlockType { Text, Heading, Maths, Table, Figure, Instruction }
+public enum BlockType { Text, Heading, Maths, Table, Figure, Instruction, Code }
 
 /// <summary>One piece of a question. Text supports $inline maths$, *italic* and **bold**.</summary>
 public sealed class Block

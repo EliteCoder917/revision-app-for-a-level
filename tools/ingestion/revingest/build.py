@@ -16,6 +16,7 @@ COURSES = {
     "edexcel-chemistry": dict(folder="Chemistry/Edexcel", board="Edexcel", spec="9CH0", subject="Chemistry", topics="chemistry", parser="edexcel", papers={"Paper 1": ("01", 105), "Paper 2": ("02", 105), "Paper 3": ("03", 150)}),
     "edexcel-biology-a": dict(folder="Biology/Edexcel A", board="Edexcel", spec="9BN0", subject="Biology A", topics="biology", parser="edexcel", papers={"Paper 1": ("01", 120), "Paper 2": ("02", 120), "Paper 3": ("03", 120)}),
     "edexcel-biology-b": dict(folder="Biology/Edexcel B", board="Edexcel", spec="9BI0", subject="Biology B", topics="biology", parser="edexcel", papers={"Paper 1": ("01", 105), "Paper 2": ("02", 105), "Paper 3": ("03", 150)}),
+    "ocr-computer-science": dict(folder="Computer Science/OCR", board="OCR", spec="H446", subject="Computer Science", topics="ocr-h446", parser="ocr", papers={"Paper 1": ("01", 150), "Paper 2": ("02", 150)}),
     "aqa-physics": dict(folder="Physics/AQA", board="AQA", spec="7408", subject="Physics", topics="edexcel-9ph0", parser="aqa", papers={"Paper 1": ("1", 120), "Paper 2": ("2", 120), "Paper 3A": ("3A", 70)}),
     "aqa-biology": dict(folder="Biology/AQA", board="AQA", spec="7402", subject="Biology", topics="biology", parser="aqa", papers={"Paper 1": ("1", 120), "Paper 2": ("2", 120), "Paper 3": ("3", 120)}),
     "aqa-chemistry": dict(folder="Chemistry/AQA", board="AQA", spec="7405", subject="Chemistry", topics="chemistry", parser="aqa", papers={"Paper 1": ("1", 120), "Paper 2": ("2", 120), "Paper 3": ("3", 120)}),
@@ -86,14 +87,15 @@ def to_app(q: dict, qid: str, course: dict, topics, entries, sfor, source: str, 
 
 def build_paper(args) -> dict:
     key, paper, code, minutes, qp, ms = args; course = COURSES[key]; t0 = time.time()
-    from . import aqa, edexcel
-    mod = {"edexcel": edexcel, "aqa": aqa}[course["parser"]]
+    from . import aqa, edexcel, ocr
+    mod = {"edexcel": edexcel, "aqa": aqa, "ocr": ocr}[course["parser"]]
     ser = series_of(qp.stem); label = f"{ser[0]} {ser[1]}" + (f" ({ser[2]})" if ser and ser[2] else "") if ser else re.sub(r"\s*QP.*", "", qp.stem)
     if ser and ser[2] in ("Mech", "Stats"): code, minutes = f"{code}-{ser[2].lower()}", minutes // 2 # one half of a paper, printed separately
     pid = slug(f"{course['board']}-{course['spec']}-{code}-{label}"); rec = {"id": pid, "course": key, "paper": paper, "code": code, "label": label, "minutes": minutes, "qp": str(qp.relative_to(ROOT)), "ms": str(ms.relative_to(ROOT)) if ms else None, "sha": hashlib.sha256(qp.read_bytes()).hexdigest(), "questions": [], "status": "failed", "error": None}
     try:
         topics = load_topics(course["topics"]) if course["topics"] else []
         qs, assets = mod.parse(qp, pid); entries = mod.parse_scheme(ms) if ms else {}
+        if hasattr(mod, "fill_marks"): mod.fill_marks(qs, entries)
         for i, q in enumerate(qs):
             app = to_app(q, f"{pid}-q{q['number']}", course, topics, entries, mod.scheme_for, f"{course['board']} {course['subject']}, {paper}, {label}, question {q['number']}", i / max(1, len(qs) - 1))
             if sum(p["marks"] for p in question_leaves(app)) != q["total"] or not q["total"]: q["flags"].add("marks don't add up")

@@ -12,7 +12,7 @@ python -m venv .venv
 1. Put PDFs in `A Level Past Papers/<Subject>/<Board>/<Paper>/Question Papers` and `Mark Schemes`.
 2. Choose a course and press **Import papers**.
 3. Work through **Needs review**. The original page is on the left and the rebuilt question on the right. Fix the wording, crop a diagram or edit the marking points, then **Approve**.
-4. Press **Export packs**. In the app, open **Resources > Add a folder** and choose `local-packs`.
+4. Press **Export packs**, then build your own installer with `./build/pack.ps1 -Version <version> -Private`. The questions, grade boundaries and a link to the original PDFs come with it. You can also open **Resources > Add a folder** and choose `local-packs`.
 
 ## How questions are checked
 
@@ -29,7 +29,7 @@ Exam PDFs often store symbols under the wrong code. A minus sign can be saved as
 ## What it can't do yet
 
 - **Scanned papers** have no text to read. They're listed in `local-packs/inventory.csv` as needing OCR. No OCR model has been tested or added.
-- **Layouts:** Edexcel A level and AQA are supported. OCR, WJEC, Eduqas, CAIE and Edexcel IAL need their own parsers.
+- **Layouts:** Edexcel A level, AQA and OCR Computer Science are supported. Other OCR subjects, WJEC, Eduqas, CAIE and Edexcel IAL need their own parsers.
 - **AQA Maths:** its fonts don't decode, so nothing is imported.
 - **Hard equations**, such as integrals and column vectors, are sent to review.
 - **Shared background:** when several numbered questions share one passage, it's only attached to the first.

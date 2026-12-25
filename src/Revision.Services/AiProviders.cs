@@ -20,7 +20,7 @@ static class Http
             var code = j is JsonObject && j["code"] is JsonValue cv && cv.TryGetValue<string>(out var cs) ? cs : null; var retry = r.Headers.RetryAfter?.Delta;
             throw (r.StatusCode, code) switch
             {
-                (_, "gemini_disabled" or "provider_disabled") => new AiException(AiFailure.Disabled, "AI marking is switched off for this group."),
+                (_, "gemini_disabled" or "provider_disabled") => new AiException(AiFailure.Disabled, "AI marking is switched off at the moment."),
                 (_, "not_configured") => new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."),
                 (_, "out_of_allowance") => new AiException(AiFailure.OutOfAllowance, "You've used today's AI requests."),
                 (_, "out_of_credit") => new AiException(AiFailure.OutOfAllowance, "Your own credit has run out."),
@@ -89,7 +89,7 @@ public sealed class GeminiProvider(HttpClient http, string? key, string model) :
 /// <summary>The shared service. Provider keys, limits and usage all live on the server.</summary>
 public sealed class GatewayProvider(HttpClient http, AppConfig cfg, Func<CancellationToken, Task<string?>> token) : IAiProvider
 {
-    public string Name => "Group AI service";
+    public string Name => "AI marking with your account";
     public bool Configured => cfg.CloudConfigured;
     public bool SupportsImages => false; // photos are transcribed or self-marked, so handwriting isn't uploaded
     public bool SpendCredit { get; set; }

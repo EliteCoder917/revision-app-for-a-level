@@ -1,6 +1,6 @@
 # Verification report
 
-Version 0.1.0, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10.0.405.
+Version 0.4.0, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10.0.405.
 
 - **Tested:** it ran and the result was checked.
 - **Blocked:** built, but it needs something this PC doesn't have.
@@ -11,9 +11,9 @@ Version 0.1.0, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10
 | Suite | Result | Command |
 | --- | --- | --- |
 | App logic, storage, maths, marking | 88 of 88 passed | `dotnet test tests/Revision.Tests` |
-| Real app windows | 4 of 4 passed | `dotnet test tests/Revision.UiTests` |
-| Database and server functions | 13 of 13 passed | `npm test` in `supabase/tests` |
-| Import tool | 11 of 11 passed | `python -m pytest -q test_ingestion.py` in `tools/ingestion` |
+| Real app windows | 5 of 5 passed | `dotnet test tests/Revision.UiTests` |
+| Database and server functions | 14 of 14 passed | `npm test` in `supabase/tests` |
+| Import tool | 13 of 13 passed | `python -m pytest -q test_ingestion.py` in `tools/ingestion` |
 | Model gateway | 1 of 1 passed | `python -m pytest -q test_gateway.py` in `tools/model-gateway` |
 
 One app test grades a real imported paper. It passes without checking anything on a PC that has no `local-packs` folder, such as GitHub's. The live Gemini test only runs when a key is supplied.
@@ -31,17 +31,15 @@ One app test grades a real imported paper. It passes without checking anything o
 | 7. Grade edges, missing tables, weighting | Tested | `Grade_edges_missing_tables_and_weighting` |
 | 8. Bad AI replies, rate limits, prompt injection, cross-account access | Tested | Failures use stand-ins. Real marking was checked with Gemini: see below |
 | 9. Install, use offline, update, keep work | Tested | 0.1.0 was installed, used and updated to 0.1.1 from a local folder. The session, answer, result and bookmark survived |
-| 10. Sign up, verify, second PC, reset password | Tested with a stand-in | Two app data folders and a fake server. **Not tested on a real Supabase project, with real emails or on a second PC** |
-| 11. Six people over three days, £2 minus 3p | Tested | Run against the real SQL in PGlite, a local copy of Postgres |
+| 10. Sign up, second PC, reset password | Partly tested live | A real account signed up and synced on the live Supabase project. The second PC and password reset were tested with a stand-in. No emails are sent |
+| 11. Daily allowances | Changed | The owner chose individual accounts instead of a shared group. Each person has their own allowance, tested in PGlite |
 
 ## Blocked
 
 | Feature | What it needs |
 | --- | --- |
-| Accounts, sync and shared packs | A Supabase project. The SQL has only run in PGlite |
 | Verification and reset emails | A Supabase project and an SMTP sender |
 | Marking with a model on your PC | A model installed in Ollama or LM Studio |
-| Shared AI for the group | The items above, plus a tunnel and a deployed function |
 | Updates from GitHub | A published release. The update test used a local folder |
 | An installer without a Windows warning | A code-signing certificate |
 
@@ -59,13 +57,9 @@ Tested live on 25 December 2026 with `gemini-3.5-flash-lite` and made-up answers
 
 Each request used about 380 tokens in and 110 out. Google returned a few server errors during testing, which the app retries. Five answers show that it works, not how accurate it is on real papers. **Writing new questions with Gemini and using it through the server haven't been tested live.**
 
-## Paid credit
-
-Tested in PGlite: £20 added for one person couldn't be spent by the owner or another member, or seen by another member. Switching top-ups off and reaching the owner's monthly limit didn't stop them using it.
-
 ## Off on purpose
 
-- **Online payments:** a sandbox only. The owner can record money received another way.
+- **Payments:** not in the app.
 
 ## Not verified
 
@@ -80,19 +74,20 @@ These stay on this PC and aren't in the repository.
 
 | Course | Ready | Waiting for review |
 | --- | ---: | ---: |
-| Edexcel Physics | 319 | 80 |
+| Edexcel Physics | 320 | 79 |
 | Edexcel Maths | 185 | 163 |
-| Edexcel Chemistry | 170 | 71 |
-| Edexcel Biology A | 178 | 61 |
-| Edexcel Biology B | 176 | 57 |
-| AQA Physics | 455 | 118 |
-| AQA Chemistry | 366 | 177 |
+| Edexcel Chemistry | 179 | 62 |
+| Edexcel Biology A | 180 | 59 |
+| Edexcel Biology B | 179 | 54 |
+| AQA Physics | 451 | 122 |
+| AQA Chemistry | 367 | 176 |
 | AQA Biology | 224 | 43 |
 | AQA Psychology | 722 | 152 |
-| **Total** | **2,795** | **922** |
+| OCR Computer Science | 146 | 20 |
+| **Total** | **2,953** | **930** |
 
-- **2,795 questions are ready** and 922 wait in the review queue. Only 4 papers are complete with a matching boundary, so only those can show a real grade.
-- **About 7,400 question papers aren't imported.** OCR, WJEC, Eduqas, CAIE and Edexcel IAL need their own page readers, as do the subjects not listed.
+- **2,953 questions are ready** and 930 wait in the review queue. Only 4 papers are complete with a matching boundary, so only those can show a real grade.
+- **About 7,400 question papers aren't imported.** Other OCR subjects, WJEC, Eduqas, CAIE and Edexcel IAL need their own page readers, as do the subjects not listed.
 - **AQA Maths isn't supported.** Its fonts don't decode.
 - **44 papers are scans** and need text recognition, which hasn't been built.
 - **Grade boundaries:** 2,063 sets from June 2023 to June 2026.
@@ -105,5 +100,7 @@ The last check compared 24 random questions from six courses with their original
 - **3 had an instruction under the wrong part.** Nothing was missing. That rule has since been corrected, but a new sample wasn't taken.
 
 Earlier samples found worse faults, such as lost powers and minus signs read as digits. Each was fixed at its cause, with a test where possible. The sample is small, so expect some faults to remain, most likely in maths. It checked the questions, not the mark schemes.
+
+Eight OCR Computer Science questions were checked the same way. All matched except one missing word, which has since been fixed.
 
 No teacher has checked the questions, topics or mark schemes. Passing the automatic checks doesn't prove a question is right, so the app labels every one as imported automatically until a person approves it.

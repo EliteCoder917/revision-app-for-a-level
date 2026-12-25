@@ -31,12 +31,18 @@ public sealed partial class Store(Database db) : IDisposable
     public void SetSetting(string scope, string name, string? v) { if (v == null) Db.Exec("DELETE FROM settings WHERE scope=$1 AND name=$2", scope, name); else Db.Exec("INSERT INTO settings VALUES($1,$2,$3) ON CONFLICT(scope,name) DO UPDATE SET value=$3", scope, name, v); }
 
     // ---------- resource packs ----------
-    public ImportSummary Import(Pack p, string sha) => Db.Tx(() =>
+    public ImportSummary Import(Pack p, string sha)
+    {
+        // Diagrams are most of a pack. Saving them in small batches first means nobody waits for a big pack to finish. If it stops halfway, the pack simply installs again.
+        var batch = new List<(string, byte[])>(); long size = 0; bool big = p.Assets.Sum(a => (long)a.Value.Length) > 2_000_000;
+        void Flush() { if (batch.Count == 0) return; Db.Tx(() => { foreach (var (n, d) in batch) Db.Exec("INSERT INTO assets VALUES($1,$2,$3) ON CONFLICT(pack_id,name) DO UPDATE SET data=$3", p.Id, n, d); }); batch.Clear(); size = 0; if (big) Thread.Sleep(8); }
+        foreach (var (n, d) in p.Assets) { batch.Add((n, d)); if ((size += d.Length) > 1_000_000) Flush(); } Flush(); return ImportContent(p, sha);
+    }
+    ImportSummary ImportContent(Pack p, string sha) => Db.Tx(() =>
     {
         int add = 0, upd = 0, same = 0; var now = Now; var ck = p.Course.Id;
         Db.Exec("INSERT INTO packs VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE SET version=$2,title=$3,course_key=$4,info=$5,licence=$6,local_only=$7,installed=$8,sha=$9", p.Id, p.Version, p.Title, ck, Json.To(p.Course), p.Licence, p.LocalOnly, now, sha);
         int sort = 0; foreach (var t in p.Topics) Db.Exec("INSERT INTO topics VALUES($1,$2,$3,$4) ON CONFLICT(course_key,id) DO UPDATE SET json=$3", ck, t.Id, Json.To(t), sort++);
-        foreach (var (n, d) in p.Assets) Db.Exec("INSERT INTO assets VALUES($1,$2,$3) ON CONFLICT(pack_id,name) DO UPDATE SET data=$3", p.Id, n, d); // old assets stay so past attempts still open
         var before = Db.Query("SELECT id,version,json FROM questions WHERE pack_id=$1 AND current=1", r => (id: r.GetString(0), v: r.GetInt32(1), json: r.GetString(2)), p.Id).ToDictionary(x => x.id);
         foreach (var q in p.Questions)
         {

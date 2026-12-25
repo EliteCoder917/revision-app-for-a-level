@@ -11,13 +11,13 @@ About 15 minutes. The app works without this, so do it only when you want accoun
    To check addresses instead, keep it on, set the code length to 6, and paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password* under **Authentication > Emails**. The app needs the `{{ .Token }}` code, not a link.
 4. **Add an email sender (optional).** You only need one for email codes and **Forgot password**. Supabase's built-in sender only emails your own team, a few times an hour. Without one, nobody can reset a forgotten password in the app.
 5. **Connect the app.** Copy the project URL and the **publishable** (anon) key into `src/Revision.App/appsettings.json`, then build again. This key is meant to be public. Never put the secret or service-role key in the app: it refuses to start if you do.
-6. **Create your account first**, before sharing the app. The first account becomes the group owner. Approve friends in the app under **Account** to give them a share of the free AI requests. Anyone else can still sync, mark their own answers or use their own Gemini key.
+6. **Create your account first**, before sharing the app. The first account becomes the owner. Everyone else can sign up and start straight away.
 
-Accounts and sync now work. The steps below are only for shared AI marking.
+Accounts and sync now work. The steps below are only for AI marking.
 
-## Shared AI marking with Gemini
+## AI marking with Gemini
 
-Your Gemini key stays on the server, so nobody needs their own. Everyone must be 18 or over. Google requires the paid plan when you share an app with other people in the UK.
+Your Gemini key stays on the server, so nobody needs their own. Everyone using it must be 18 or over. Google requires the paid plan when you share an app with other people in the UK.
 
 1. Copy `.env.example` to `.env`, fill in `GEMINI_API_KEY`, and check the two prices.
 2. Send the settings to your project and deploy the function:
@@ -27,13 +27,13 @@ Your Gemini key stays on the server, so nobody needs their own. Everyone must be
    npx supabase functions deploy ai-gateway
    ```
 
-3. In the app, open **Account**, set the daily budget and turn on the shared AI. Each person then chooses **The group's AI service** in Settings.
+3. In the app, each person chooses **AI marking with my account** in Settings.
 
 To switch Gemini off, set `ALLOW_GEMINI=false`, or run `update app_settings set allow_gemini = false;`. Either one is enough.
 
 If you only want AI marking for yourself, you don't need any of this. Paste your key into the app's Settings instead.
 
-## Shared AI marking from your own PC
+## AI marking from your own PC instead
 
 The server never talks to a model directly on your network. It goes through a small gateway that checks a secret key.
 
@@ -55,41 +55,22 @@ The server never talks to a model directly on your network. It goes through a sm
    npx supabase functions deploy ai-gateway
    ```
 
-5. In the app, open **Account**, set the daily budget and turn on the shared AI. Each student then chooses **The group's AI service** in Settings.
+5. Run `update app_settings set ai_provider = 'openai_compatible';`. In the app, each person chooses **AI marking with my account** in Settings.
 
 Marking only works while your PC, the model and the tunnel are running. Otherwise answers wait in a queue, and students can mark their own.
 
-## The daily allowance
+## Daily allowances
 
-The budget is split equally between approved members at midnight UK time. Any remainder rotates, so 500 requests between six people gives 84, 84, 83, 83, 83, 83 on day one and evens out over three days. Failed calls and repeats of the same request cost nothing.
+Each person has their own allowance, which resets at midnight UK time. There are no groups and nothing to approve. Failed calls and repeats of the same request cost nothing. Change the limits in the SQL editor:
 
-## Paid credit (switched off)
+```sql
+update app_settings set daily_per_person = 50;                    -- AI requests each person gets a day
+update app_settings set monthly_limit_micropence = 500 * 1000000; -- most you'll pay for everyone in a month: 500p
+update app_settings set ai_enabled = false;                       -- switches AI marking off for everyone
+```
 
-The app is free, so nothing about paying is shown. Running `update app_settings set topups_enabled = true;` turns this part on.
-
-Credit belongs to the person who paid. If someone gives you £20, only they can spend it.
-
-1. Take the payment yourself, for example by bank transfer.
-2. In the app, open **Account > Add credit someone has paid for**. Choose the person and enter the amount and a reference. The same reference can't be used twice.
-3. They tick **Use my own credit when free requests run out**. Free requests are always used first.
-
-- Each request takes its actual cost from that person's balance, worked out from `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`. Credit can't be spent until both are set.
-- 5p is set aside while a request runs, so the last 5p of a balance can't be used. Failed requests cost nothing.
-- Other members can't see the balance. You can, so you can manage it.
-- To correct a mistake or record a refund, enter a negative amount.
-- `monthly_limit_micropence` in `app_settings` limits what *you* spend on free requests. It never stops someone using credit they paid for.
-
-Your Google bill is still one bill in your name. The app keeps track of whose money is whose.
+Anyone with the app can sign up, so keep the monthly limit on. It relies on the prices in `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`. For a second safety net, set a budget in Google's billing settings too.
 
 ## Things that are off on purpose
 
-- **Online payments** are a sandbox only. No payment company is connected. You can still record money you receive yourself: see **Paid credit**.
-
-## Sharing packs with your group
-
-Only share material you wrote or have permission to share. Upload the `.revpack` to the private `packs` bucket, then add a row:
-
-```sql
-insert into resource_packs (id, version, title, course_key, path, sha256, bytes, licence, may_share)
-values ('my-pack', '1.0.0', 'Our practice questions', 'edexcel-9ph0', 'my-pack.revpack', '<sha256>', <bytes>, 'Written by us', true);
-```
+- **Payments** aren't in the app. The unfinished work is on a separate `paid-credit` branch.

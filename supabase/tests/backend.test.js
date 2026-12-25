@@ -10,7 +10,7 @@ grant usage on schema public, auth, storage to anon, authenticated, service_role
 async function fresh(n = 6, budget = 500) {
   const db = new PGlite(); await db.exec(base); await db.exec(setup); const u = [];
   for (let i = 0; i < n; i++) { const { rows } = await db.query("insert into auth.users(email, email_confirmed_at) values($1, now()) returning id", [`u${i}@example.com`]); u.push(rows[0].id); }
-  await db.exec(`update public.members set status = 'active'; update public.app_settings set daily_budget = ${budget}, ai_enabled = true, requests_per_minute = 600`); return { db, u };
+  await db.exec(`update public.members set status = 'active'; update public.app_settings set daily_per_person = ${Math.floor(budget / n)}, ai_enabled = true, requests_per_minute = 600, monthly_limit_micropence = 0`); return { db, u };
 }
 const as = async (db, id, sql, p = []) => { await db.exec(`set role authenticated; set request.jwt.claim.sub = '${id ?? ""}'`); try { return (await db.query(sql, p)).rows; } finally { await db.exec("reset role; reset request.jwt.claim.sub"); } };
 const one = async (db, sql, p = []) => Object.values((await db.query(sql, p)).rows[0])[0];
@@ -18,18 +18,18 @@ const reserve = (db, u, r, credit = false, at = "2026-05-01T12:00:00Z") => one(d
 const settle = (db, u, r, c = 0) => one(db, "select public.settle_request($1,$2,'m',10,5,$3,'{\"parts\":[]}')", [u, r, c]);
 
 test("setup can be pasted twice without losing data", async () => { const { db } = await fresh(2); await db.exec(setup); assert.equal(await one(db, "select count(*)::int from public.members"), 2); });
-test("first verified account owns the group, later ones wait, unverified ones get nothing", async () => {
+test("the first account is the owner, everyone is active at once, unverified ones get nothing", async () => {
   const db = new PGlite(); await db.exec(base); await db.exec(setup); const add = (e, ok) => one(db, "insert into auth.users(email, email_confirmed_at) values($1,$2) returning id", [e, ok ? new Date() : null]);
-  const a = await add("a", true), b = await add("b", true), c = await add("c", false); const { rows } = await db.query("select user_id, role, status from public.members order by seq"); assert.deepEqual(rows, [{ user_id: a, role: "owner", status: "active" }, { user_id: b, role: "member", status: "pending" }]);
-  await assert.rejects(as(db, c, "select public.push_records('[]')"), /not verified/); await db.query("update auth.users set email_confirmed_at = now() where id = $1", [c]); await as(db, c, "select public.push_records('[]')"); await assert.rejects(as(db, b, "select public.admin_set_member($1,'active')", [b]), /admins only/); await as(db, a, "select public.admin_set_member($1,'active')", [b]); assert.equal(await one(db, "select status from public.members where user_id=$1", [b]), "active");
+  const a = await add("a", true), b = await add("b", true), c = await add("c", false); const { rows } = await db.query("select user_id, role, status from public.members order by seq"); assert.deepEqual(rows, [{ user_id: a, role: "owner", status: "active" }, { user_id: b, role: "member", status: "active" }]);
+  await assert.rejects(as(db, c, "select public.push_records('[]')"), /not verified/); await db.query("update auth.users set email_confirmed_at = now() where id = $1", [c]); await as(db, c, "select public.push_records('[]')"); await assert.rejects(as(db, b, "select public.admin_set_member($1,'active')", [b]), /admins only/);
 });
-test("six accounts share 500 requests over three days", async () => {
-  const { db, u } = await fresh(); const total = {};
-  for (const [day, want] of [["2026-05-01", [84, 84, 83, 83, 83, 83]], ["2026-05-02", [83, 83, 84, 84, 83, 83]], ["2026-05-03", [83, 83, 83, 83, 84, 84]]]) {
-    await db.query("select private.ensure_day($1)", [day + "T12:00:00Z"]); await db.query("select private.ensure_day($1)", [day + "T13:00:00Z"]); const { rows } = await db.query("select a.user_id, a.units from public.daily_allocations a join public.members m using(user_id) where day=$1 order by m.seq", [day]); assert.deepEqual(rows.map((r) => r.units), want); rows.forEach((r) => (total[r.user_id] = (total[r.user_id] ?? 0) + r.units));
-  }
-  assert.deepEqual(Object.values(total), [250, 250, 250, 250, 250, 250]); assert.equal((await one(db, "select next_reset from public.daily_snapshots where day='2026-05-01'")).toISOString(), "2026-05-01T23:00:00.000Z"); assert.equal(u.length, 6);
+test("each person has their own daily allowance, whoever else signs up", async () => {
+  const { db, u } = await fresh(2, 6); const units = (x, day) => one(db, "select units - used - reserved from public.daily_allocations where user_id=$1 and day=$2", [x, day]); for (let i = 0; i < 3; i++) { assert.equal((await reserve(db, u[0], "mine-00" + i)).source, "free"); await settle(db, u[0], "mine-00" + i); }
+  assert.equal((await reserve(db, u[0], "mine-over-1")).code, "out_of_allowance"); assert.equal((await reserve(db, u[1], "theirs-001")).source, "free"); assert.equal(await units(u[1], "2026-05-01"), 2);
+  const late = await one(db, "insert into auth.users(email, email_confirmed_at) values('late@example.com', now()) returning id"); assert.equal((await reserve(db, late, "straight-in-1")).source, "free"); assert.equal(await units(late, "2026-05-01"), 2); assert.equal(await units(u[1], "2026-05-01"), 2); // a newcomer starts at once and takes nothing from anyone
+  assert.equal((await reserve(db, u[0], "next-day-1", false, "2026-05-02T12:00:00Z")).source, "free"); assert.equal(await units(u[0], "2026-05-02"), 2); assert.equal((await one(db, "select next_reset from public.daily_snapshots where day='2026-05-01'")).toISOString(), "2026-05-01T23:00:00.000Z");
 });
+test("a new project starts with AI on, 50 a day each and a £5 monthly cap", async () => { const db = new PGlite(); await db.exec(base); await db.exec(setup); const { rows } = await db.query("select ai_enabled, daily_per_person d, monthly_limit_micropence::float8 / 1e8 pounds, ai_provider from public.app_settings"); assert.deepEqual(rows, [{ ai_enabled: true, d: 50, pounds: 5, ai_provider: "gemini" }]); });
 test("the last unit can't be spent twice, retries are free and unused units expire", async () => {
   const { db, u } = await fresh(2, 2); const [a, b] = await Promise.all([reserve(db, u[0], "request-a"), reserve(db, u[0], "request-b")]); assert.deepEqual([a.ok, b.ok].sort(), [false, true]); const won = a.ok ? "request-a" : "request-b";
   assert.equal((await reserve(db, u[0], won)).code, "in_progress"); assert.equal(await settle(db, u[0], won), true); assert.equal(await settle(db, u[0], won), false); const again = await reserve(db, u[0], won); assert.equal(again.replay, true); assert.equal(await one(db, "select used from public.daily_allocations where user_id=$1", [u[0]]), 1);

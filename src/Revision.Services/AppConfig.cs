@@ -11,6 +11,8 @@ public sealed class AppConfig
     public string UpdateRepository { get; set; } = "";
     public string? UpdateFeedPath { get; set; }
     public List<string> LibraryFolders { get; set; } = [];
+    /// <summary>A folder of original PDFs arranged as Subject\\Board\\Paper. Only set in a private build.</summary>
+    public string? PapersFolder { get; set; }
     public bool CloudConfigured => Uri.TryCreate(SupabaseUrl, UriKind.Absolute, out _) && SupabaseAnonKey.Length > 20;
     public static AppConfig Load(string folder)
     {

@@ -17,8 +17,16 @@ public static class BlockView
     static FrameworkElement One(Block b, Func<string, byte[]?> asset, double size) => b.Type switch
     {
         BlockType.Maths => new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = new MathView { Linear = b.Text ?? "", Size = size * 1.2, Margin = new Thickness(18, 4, 4, 4), HorizontalAlignment = HorizontalAlignment.Left } },
+        BlockType.Code => Code(b.Text ?? "", size),
         BlockType.Table => Table(b, asset, size), BlockType.Figure => Figure(b, asset), BlockType.Heading => Rich(b.Text ?? "", size + 2, true), BlockType.Instruction => Rich(b.Text ?? "", size - 1, false, true), _ => Rich(b.Text ?? "", size)
     };
+
+    /// <summary>Program code keeps its line breaks and indents, and can be selected and copied.</summary>
+    static Border Code(string text, double size)
+    {
+        var t = new TextBox { Text = text, IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New"), FontSize = size - 1.5, TextWrapping = TextWrapping.NoWrap, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0), HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false, FocusVisualStyle = null }.Named("Program code"); t.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "Ink"); t.PreviewMouseWheel += Bubble;
+        return new Border { Child = t, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 260 }.Res(Border.BorderBrushProperty, "Line").Res(Border.BackgroundProperty, "Panel");
+    }
 
     /// <summary>Read-only rich text, so wording and inline maths can be selected and wrap normally.</summary>
     public static RichTextBox Rich(string text, double size = 16, bool bold = false, bool italic = false)

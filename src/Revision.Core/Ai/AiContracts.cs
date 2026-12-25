@@ -62,7 +62,7 @@ public static class MarkingPrompt
     }
     /// <summary>Stops an answer closing its own data tag.</summary>
     static string Clean(string s) => s.Replace("<", "‹").Replace(">", "›");
-    static void Block(StringBuilder b, Block x) { if (x.Text != null) b.AppendLine(InlineText.Plain(x.Text)); if (x.Rows != null) foreach (var r in x.Rows) b.AppendLine(string.Join(" | ", r)); if (x.Asset != null) b.AppendLine($"[Figure: {x.Alt ?? x.Caption ?? "no description"}]"); }
+    static void Block(StringBuilder b, Block x) { if (x.Text != null) b.AppendLine(x.Type == BlockType.Code ? x.Text : InlineText.Plain(x.Text)); if (x.Rows != null) foreach (var r in x.Rows) b.AppendLine(string.Join(" | ", r)); if (x.Asset != null) b.AppendLine($"[Figure: {x.Alt ?? x.Caption ?? "no description"}]"); }
 
     public const string Schema = """
         {"type":"object","properties":{"parts":{"type":"array","items":{"type":"object","properties":{"partId":{"type":"string"},"criteria":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"awarded":{"type":"integer"},"evidence":{"type":"string"},"missed":{"type":"string"}},"required":["id","awarded"]}},"levelMark":{"type":"integer"},"feedback":{"type":"string"},"explanation":{"type":"string"},"uncertain":{"type":"boolean"},"uncertainties":{"type":"array","items":{"type":"string"}},"causes":{"type":"array","items":{"type":"string","enum":["terminology","units","method","arithmetic","reasoning","precision","other"]}}},"required":["partId","criteria","feedback","uncertain"]}}},"required":["parts"]}

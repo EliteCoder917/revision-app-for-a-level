@@ -1,6 +1,6 @@
 # Revise
 
-A native Windows app for A level revision. Students work through papers and topic questions, type properly typeset maths, get marks after each question and see what to practise next. It works fully offline. An optional Supabase project adds accounts, sync and a shared AI allowance.
+A native Windows app for A level revision. Students work through papers and topic questions, type properly typeset maths, get marks after each question and see what to practise next. It works fully offline. An optional Supabase project adds accounts, sync and AI marking.
 
 This repository has **no exam papers in it**. It ships with original sample questions only. Papers you import stay on your own PC.
 
@@ -30,11 +30,12 @@ You need the .NET 10 SDK. Python 3.12 is only for the import tool, and Node 24 o
 ```powershell
 dotnet test tests/Revision.Tests
 dotnet test tests/Revision.UiTests
-./build/pack.ps1 -Version 0.3.2
+./build/pack.ps1 -Version 0.4.0
 ```
 
 - The app: `artifacts/publish/Revise.exe`
 - Installer, portable zip and update files: `artifacts/release/`
+- `./build/pack.ps1 -Version 0.4.0 -Private` also builds in your own imported papers, for your PC only: `artifacts/private/`
 
 `artifacts/screens` has screenshots taken by the UI tests.
 
@@ -50,8 +51,8 @@ See [docs/importing.md](docs/importing.md). Imported packs are saved in `local-p
 
 - **Always on:** multiple choice, numbers, exact answers and maths expressions are marked by fixed rules on your PC.
 - **Self-marking:** tick off the mark scheme's points. This needs no AI at all.
-- **AI, optional:** Gemini, a model on your PC, or your group's server. Totals and grades are always worked out in code, never by AI.
-- **Gemini:** choose **Google Gemini, with my own key** in Settings and paste a key from [Google AI Studio](https://aistudio.google.com/). Windows stores the key on that PC. It's never synced, backed up or put in this repository. The group server can use Gemini too. Google's [terms](https://ai.google.dev/gemini-api/terms) say everyone using it must be 18 or over, and UK apps shared with other people need the paid plan.
+- **AI, optional:** Gemini, a model on your PC, or the AI that comes with an account. Totals and grades are always worked out in code, never by AI.
+- **Gemini:** choose **Google Gemini, with my own key** in Settings and paste a key from [Google AI Studio](https://aistudio.google.com/). Windows stores the key on that PC. It's never synced, backed up or put in this repository. Accounts can use Gemini without a key of their own. Google's [terms](https://ai.google.dev/gemini-api/terms) say everyone using it must be 18 or over, and UK apps shared with other people need the paid plan.
 
 ## More
 
