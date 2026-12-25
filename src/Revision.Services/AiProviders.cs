@@ -22,9 +22,8 @@ static class Http
             {
                 (_, "gemini_disabled" or "provider_disabled") => new AiException(AiFailure.Disabled, "AI marking is switched off at the moment."),
                 (_, "not_configured") => new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."),
-                (_, "out_of_allowance") => new AiException(AiFailure.OutOfAllowance, "You've used today's AI requests."),
-                (_, "out_of_credit") => new AiException(AiFailure.OutOfAllowance, "Your own credit has run out."),
-                (_, "spending_limit") => new AiException(AiFailure.OutOfAllowance, "This month's free requests have run out."),
+                (_, "out_of_allowance") => new AiException(AiFailure.OutOfAllowance, "You've used your share of today's free AI marking. Your answer is queued until it resets."),
+                (_, "free_limit") => new AiException(AiFailure.OutOfAllowance, "Today's free AI marking has been used up. Your answer is queued until it resets."),
                 (HttpStatusCode.TooManyRequests, _) => new AiException(AiFailure.RateLimited, "The AI service is busy. Your answer is queued.", retry ?? TimeSpan.FromSeconds(30)),
                 (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, _) => new AiException(AiFailure.Unauthorised, "Log in again to use AI marking."),
                 ( >= HttpStatusCode.InternalServerError, _) => new AiException(AiFailure.ProviderError, "The AI service had a problem. Your answer is queued."),
@@ -92,11 +91,10 @@ public sealed class GatewayProvider(HttpClient http, AppConfig cfg, Func<Cancell
     public string Name => "AI marking with your account";
     public bool Configured => cfg.CloudConfigured;
     public bool SupportsImages => false; // photos are transcribed or self-marked, so handwriting isn't uploaded
-    public bool SpendCredit { get; set; }
     async Task<JsonNode> Call(string op, string id, string system, string user, string? schema, CancellationToken ct)
     {
         if (!Configured) throw new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."); var t = await token(ct) ?? throw new AiException(AiFailure.Unauthorised, "Log in to use AI marking.");
-        var m = new HttpRequestMessage(HttpMethod.Post, cfg.SupabaseUrl.TrimEnd('/') + "/functions/v1/ai-gateway") { Content = JsonContent.Create(new JsonObject { ["requestId"] = id, ["operation"] = op, ["system"] = system, ["prompt"] = user, ["schema"] = schema == null ? null : JsonNode.Parse(schema), ["useCredit"] = SpendCredit }) };
+        var m = new HttpRequestMessage(HttpMethod.Post, cfg.SupabaseUrl.TrimEnd('/') + "/functions/v1/ai-gateway") { Content = JsonContent.Create(new JsonObject { ["requestId"] = id, ["operation"] = op, ["system"] = system, ["prompt"] = user, ["schema"] = schema == null ? null : JsonNode.Parse(schema) }) };
         m.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t); m.Headers.Add("apikey", cfg.SupabaseAnonKey); return await Http.Json(http, m, TimeSpan.FromMinutes(3), ct);
     }
     public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var j = await Call("mark", r.RequestId, MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, ct); var model = (string?)j["model"] ?? "unknown"; return new(MarkingValidator.Validate((string?)j["text"] ?? "", r.Parts, model), model, (int?)j["inputTokens"] ?? 0, (int?)j["outputTokens"] ?? 0); }

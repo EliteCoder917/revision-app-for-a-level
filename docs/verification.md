@@ -1,6 +1,6 @@
 # Verification report
 
-Version 0.4.0, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10.0.405.
+Version 0.4.1, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10.0.405.
 
 - **Tested:** it ran and the result was checked.
 - **Blocked:** built, but it needs something this PC doesn't have.
@@ -12,7 +12,7 @@ Version 0.4.0, checked on 25 December 2026 on one Windows 11 PC with .NET SDK 10
 | --- | --- | --- |
 | App logic, storage, maths, marking | 88 of 88 passed | `dotnet test tests/Revision.Tests` |
 | Real app windows | 5 of 5 passed | `dotnet test tests/Revision.UiTests` |
-| Database and server functions | 14 of 14 passed | `npm test` in `supabase/tests` |
+| Database and server functions | 12 of 12 passed | `npm test` in `supabase/tests` |
 | Import tool | 13 of 13 passed | `python -m pytest -q test_ingestion.py` in `tools/ingestion` |
 | Model gateway | 1 of 1 passed | `python -m pytest -q test_gateway.py` in `tools/model-gateway` |
 
@@ -32,7 +32,7 @@ One app test grades a real imported paper. It passes without checking anything o
 | 8. Bad AI replies, rate limits, prompt injection, cross-account access | Tested | Failures use stand-ins. Real marking was checked with Gemini: see below |
 | 9. Install, use offline, update, keep work | Tested | 0.1.0 was installed, used and updated to 0.1.1 from a local folder. The session, answer, result and bookmark survived |
 | 10. Sign up, second PC, reset password | Partly tested live | A real account signed up and synced on the live Supabase project. The second PC and password reset were tested with a stand-in. No emails are sent |
-| 11. Daily allowances | Changed | The owner chose individual accounts instead of a shared group. Each person has their own allowance, tested in PGlite |
+| 11. Daily allowances | Changed | The owner chose to share Gemini's free limit equally, with no paid use. Tested in PGlite |
 
 ## Blocked
 

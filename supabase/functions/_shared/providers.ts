@@ -11,6 +11,7 @@ async function send(url: string, init: RequestInit, timeoutMs: number, f: typeof
   let r: Response;
   try { r = await f(url, { ...init, redirect: "error", signal: AbortSignal.timeout(timeoutMs) }); }
   catch (e) { throw new ProviderError(e instanceof DOMException && e.name === "TimeoutError" ? "timeout" : "unreachable", 502, "The AI provider didn't answer."); }
+  if (r.status === 429 && /PerDay/i.test(await r.clone().text())) throw new ProviderError("free_limit", 402, "Today's free AI marking has been used up.");
   if (r.status === 429) throw new ProviderError("provider_busy", 429, "The AI provider is at its limit.", Number(r.headers.get("retry-after")) || 30);
   if (!r.ok) throw new ProviderError("provider_error", 502, `The AI provider returned ${r.status}.`);
   try { return await r.json(); } catch { throw new ProviderError("bad_reply", 502, "The AI provider sent an unreadable reply."); }

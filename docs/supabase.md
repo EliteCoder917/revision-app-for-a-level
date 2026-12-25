@@ -17,9 +17,9 @@ Accounts and sync now work. The steps below are only for AI marking.
 
 ## AI marking with Gemini
 
-Your Gemini key stays on the server, so nobody needs their own. Everyone using it must be 18 or over. Google requires the paid plan when you share an app with other people in the UK.
+Your Gemini key stays on the server, so nobody needs their own. Everyone using it must be 18 or over. Google's terms ask for the paid plan when you share an app with other people in the UK, so the free plan is only for your own use.
 
-1. Copy `.env.example` to `.env`, fill in `GEMINI_API_KEY`, and check the two prices.
+1. Copy `.env.example` to `.env`, fill in `GEMINI_API_KEY`.
 2. Send the settings to your project and deploy the function:
 
    ```powershell
@@ -27,7 +27,9 @@ Your Gemini key stays on the server, so nobody needs their own. Everyone using i
    npx supabase functions deploy ai-gateway
    ```
 
-3. In the app, each person chooses **AI marking with my account** in Settings.
+3. **Check that it's free.** Open [your Google projects](https://aistudio.google.com/projects) and make sure **Billing Tier** says Free. With billing on, Google charges for every request.
+4. Run `update app_settings set ai_enabled = true;` in the SQL editor.
+5. In the app, each person chooses **AI marking with my account** in Settings.
 
 To switch Gemini off, set `ALLOW_GEMINI=false`, or run `update app_settings set allow_gemini = false;`. Either one is enough.
 
@@ -59,17 +61,22 @@ The server never talks to a model directly on your network. It goes through a sm
 
 Marking only works while your PC, the model and the tunnel are running. Otherwise answers wait in a queue, and students can mark their own.
 
-## Daily allowances
+## Free limits
 
-Each person has their own allowance, which resets at midnight UK time. There are no groups and nothing to approve. Failed calls and repeats of the same request cost nothing. Change the limits in the SQL editor:
+The app stays inside Gemini's free limit and shares it equally.
+
+- **Total:** 450 requests a day and 12 a minute, for everyone together. Google no longer publishes the limit for this model. In December 2026 several independent checks found about 500 a day and 15 a minute. [Your own limit](https://aistudio.google.com/rate-limit) is shown in AI Studio.
+- **Each person:** the total divided by the number of people who used the app in the last seven days.
+- **Reset:** midnight Pacific time, the same as Google's. That's normally 8am in the UK.
+- **If Google says the limit is reached sooner,** the app stops for everyone until the reset. Answers wait in a queue.
 
 ```sql
-update app_settings set daily_per_person = 50;                    -- AI requests each person gets a day
-update app_settings set monthly_limit_micropence = 500 * 1000000; -- most you'll pay for everyone in a month: 500p
-update app_settings set ai_enabled = false;                       -- switches AI marking off for everyone
+update app_settings set daily_free_requests = 450;  -- keep this below Google's daily limit
+update app_settings set minute_free_requests = 12;  -- keep this below Google's limit per minute
+update app_settings set ai_enabled = false;         -- switches AI marking off for everyone
 ```
 
-Anyone with the app can sign up, so keep the monthly limit on. It relies on the prices in `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`. For a second safety net, set a budget in Google's billing settings too.
+A Gemini key pasted into the app's own Settings uses the same Google limit if it belongs to the same project.
 
 ## Things that are off on purpose
 
