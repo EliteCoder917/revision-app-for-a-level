@@ -13,7 +13,7 @@ SYMBOL = {0x22: "∀", 0x24: "∃", 0x2A: "×", 0x2B: "+", 0x2D: "−", 0x3C: "<
           0xA3: "≤", 0xA5: "∞", 0xAE: "→", 0xB0: "°", 0xB1: "±", 0xB3: "≥", 0xB4: "×", 0xB5: "∝", 0xB7: "•", 0xB8: "÷", 0xB9: "≠", 0xBA: "≡", 0xBB: "≈", 0xCE: "∈", 0xD0: "∠", 0xD6: "√", 0xD7: "·", 0xDE: "⇒", 0xE5: "∑", 0xF2: "∫", 0x28: "(", 0x29: ")", 0x2F: "/", 0x5B: "[", 0x5D: "]", 0x7C: "|", 0x20: " ", 0x2E: ".", 0x2C: ","}
 # Ticks and arrows from the Wingdings fonts. Anything else in them is unknown.
 DINGBATS = {"1": {0xFC: "✓", 0xFE: "✓", 0xFB: "✗", 0xE0: "→", 0xA7: "•", 0x20: " "}, "2": {0x50: "✓", 0x20: " "}, "3": {0x20: " "}}
-JUNK = re.compile(r"DO NOT WRITE|Do not write|outside the|^box$|^PMT$|Turn over|^\*[A-Z]?\d+[A-Z]?\d*\*$|BLANK PAGE|ANSWER IN THE SPACES|^\s*$|© ?(Pearson|OCR|UCLES|\d{4})", re.I)
+JUNK = re.compile(r"DO NOT WRITE|Do not write|^\s*outside the\s*$|outside the box|^box$|^PMT$|^\s*Turn over\b|Turn over (?:for|►|$)|^\*[A-Z]?\d+[A-Z]?\d*\*$|BLANK PAGE|ANSWER IN THE SPACES|^\s*$|© ?(Pearson|OCR|UCLES|\d{4})", re.I)
 SKIP_FONTS = ("BarCode", "Wingdings2", "Webdings")
 OPS = set("=+−-–×÷<>≤≥≠±≈∝→⇒()[]/.,|:°·∈≡ \u2009\u2002\u200a")
 
@@ -30,7 +30,7 @@ class Line:
 
 @dataclass
 class Figure:
-    rect: pymupdf.Rect; page: int; labels: list[Tok] = field(default_factory=list)
+    rect: pymupdf.Rect; page: int; labels: list[Tok] = field(default_factory=list); mask: list = field(default_factory=list)
 
 @dataclass
 class Table:
@@ -40,8 +40,10 @@ class Table:
 class PageLayout:
     items: list; flags: set[str]
 
+GREEK = {"Į": "α", "ȕ": "β", "Ȗ": "γ", "į": "δ", "İ": "ε", "ș": "θ", "Ȝ": "λ", "ȝ": "μ", "ʌ": "π", "ȡ": "ρ", "Ȧ": "ω", "ǻ": "Δ", "ȍ": "Ω", "௘": ""} # letters some files store a fixed distance from their real place
+
 def clean(s: str, font: str) -> str:
-    out = []; ding = re.search(r"Wingdings ?([23]?)", font); marks = DINGBATS[ding[1] or "1"] if ding else None
+    s = "".join(GREEK.get(c, c) for c in s); out = []; ding = re.search(r"Wingdings ?([23]?)", font); marks = DINGBATS[ding[1] or "1"] if ding else None
     for ch in s:
         o = ord(ch)
         if marks is not None and (0xF000 <= o <= 0xF0FF or o in marks and o != 0x20):
@@ -113,7 +115,8 @@ def cambria(page) -> list[Tok]:
 def tokens(page, clip=None) -> list[Tok]:
     toks = []; letters: dict = {}; maths = cambria(page) if any(IS_CAMBRIA(f[3]) and f[2] == "Type0" or "CambriaMath" in f[3].replace(" ", "") for f in page.get_fonts()) else []
     if maths: toks += [t for t in maths if t.text.strip() and (not clip or clip.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)))]
-    for b in page.get_text("rawdict", flags=FLAGS)["blocks"]:
+    raw = page.get_text("rawdict", flags=FLAGS)["blocks"]; every = [s for b in raw for l in b.get("lines", []) for s in l["spans"]]
+    for b in raw:
         for l in b.get("lines", []):
             for s in l["spans"]: s["text"] = "".join(c["c"] for c in s["chars"])
             words = "".join(s["text"] for s in l["spans"]).strip()
@@ -127,8 +130,9 @@ def tokens(page, clip=None) -> list[Tok]:
                 if glyphs.IS_SYMBOL.search(f) and "Segoe" not in f:
                     _, y0, _, y1 = s["bbox"]; toks += [Tok(c, x0, y0, x1, y1, s["origin"][1], s["size"], "Italic" in f, "Bold" in f) for c, x0, x1 in by_shape(page, s, letters)]; continue
                 xs = [c["origin"][0] for c in s["chars"]]
-                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])) or re.fullmatch(r"\s*\d+ \d+\s*", s["text"]) and any(o is not s and s["bbox"][0] < o["bbox"][0] < s["bbox"][2] for o in (k for bb in [b] for ll in bb["lines"] for k in ll["spans"])) or not re.search(r"[A-Za-z]{3}", s["text"]) and any(b["bbox"][0] - a["bbox"][2] > 0.15 * s["size"] and a["c"] != " " != b["c"] for a, b in zip(s["chars"], s["chars"][1:])): # MathType sometimes draws a number from its last digit to its first
+                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])) or re.fullmatch(r"\s*\d+ \d+\s*", s["text"]) and any(o is not s and s["bbox"][0] < o["bbox"][0] < s["bbox"][2] and abs(o["origin"][1] - s["origin"][1]) < 1 for o in every) or not re.search(r"[A-Za-z]{3}", s["text"]) and any(b["bbox"][0] - a["bbox"][2] > 0.15 * s["size"] and a["c"] != " " != b["c"] for a, b in zip(s["chars"], s["chars"][1:])): # MathType sometimes draws a number from its last digit to its first
                     for c in sorted(s["chars"], key=lambda c: c["origin"][0]):
+                        if c["c"] == " " and any(k["c"] != " " and k["bbox"][0] - 0.2 <= (c["bbox"][0] + c["bbox"][2]) / 2 < k["bbox"][2] for k in s["chars"]): continue # a space printed under a letter
                         if (t := clean(c["c"], f)): toks.append(Tok(t, c["bbox"][0], s["bbox"][1], c["bbox"][2], s["bbox"][3], c["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
                     continue
                 t = clean(s["text"], f)
@@ -439,6 +443,8 @@ def rich(line: Line, skip: int = 0) -> str:
     toks = [t for t in line.toks]; top = max((t.size for t in toks if not t.maths and re.search(r"\w", t.text)), default=max((t.size for t in toks if not t.maths), default=12)); main = [t for t in toks if t.size >= top * 0.82 and not t.maths and re.search(r"\w", t.text)] or [t for t in toks if t.size >= top * 0.82 and not t.maths] or toks; size = max(t.size for t in main); base = main[0].base
     parts: list[list] = [] # kind, text: w words, o operator or number, m maths
     mixed = any(not t.bold and re.search(r"[A-Za-z]{3}", t.text) for t in toks) or not any(re.search(r"[A-Za-z]{3}", t.text) for t in toks) # not a line that is all in bold
+    toks = [Tok(p, t.x0 if i == 0 else t.x1, t.y0, t.x1, t.y1, t.base, t.size, t.italic, t.bold, t.maths, t.mono) for t in toks for i, p in enumerate([t.text] if t.maths or t.mono else re.split(r"(?<=\S)( {5,})(?=\S|$)", t.text)) if p] # a wide gap typed as spaces
+    toks = [Tok("\u2003", t.x0, t.y0, t.x1, t.y1, t.base, t.size) if re.fullmatch(r" {5,}", t.text) and t is not toks[0] and t is not toks[-1] else t for t in toks]
     prev = ink = None
     for at, t in enumerate(toks):
         s = t.text
@@ -474,6 +480,7 @@ def rich(line: Line, skip: int = 0) -> str:
             parts.append(["m", s.strip()])
             if tail: parts.append(["o", " "])
         elif s and all(c in OPS or c.isdigit() for c in s): parts.append(["o", s])
+        elif t.bold and mixed and re.fullmatch(r"\s*[A-Za-z][A-Za-z ’'-]+\s*", s) and re.search("[A-Za-z]{2}", s): parts.append(["w", s[:len(s) - len(s.lstrip())] + "\ue000" + s.strip() + "\ue001" + s[len(s.rstrip()):]]) # a word in bold, such as not
         else: parts.append(["w", s])
     out, i = "", 0
     while i < len(parts):
@@ -494,6 +501,7 @@ def rich(line: Line, skip: int = 0) -> str:
         else: extra_close = ""
         out += f"${body}${extra_close}" + tail[len(m[1]) if m else 0:].replace("–", "−") if body else ""
         i = j
+    out = re.sub("\ue001( ?)\ue000", r"\1", out).replace("\ue000", "**").replace("\ue001", "**")
     return joined(re.sub(r" *\u2003 *", "\u2003", re.sub(r"[^\S\u2003]+", " ", out)).replace(" .", ".").replace(" ,", ",").strip())
 
 LOWER = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+−0123456789+−")
@@ -585,7 +593,9 @@ def margin_numbers(page, margin: float) -> list[tuple[float, str, str | None]]:
     return sorted(out)
 
 def read_page(page, number: int, left: float = 58.0, margin: float = 0) -> PageLayout:
-    flags: set[str] = set(); every = toks = [t for t in tokens(page) if t.x1 > margin or not re.fullmatch(r"[\d.\s]+", t.text)]; lines = rules = bars(page); toks, rules = fold_fractions(toks, rules); toks, rules = fold_roots(toks, rules)
+    flags: set[str] = set(); every = toks = [t for t in tokens(page) if t.x1 > margin or not re.fullmatch(r"[\d.\s]+", t.text)]; lines = rules = bars(page); wide = [b for b in figure_boxes(page, rules, toks, margin) if b.width > 60 and b.height > 60]
+    toks, rules = fold_fractions(toks, [r for r in rules if not any(r.width < b.width * 0.8 and b.contains(pymupdf.Point((r.x0 + r.x1) / 2, r.y0)) for b in wide)]) # a line in a drawing is not a fraction bar
+    toks, rules = fold_roots(toks, rules)
     totals = mark_boxes(page, toks) if margin else []; toks = [t for t in toks if not any(m.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)) for m in totals)]
     boxes = figure_boxes(page, rules, toks, margin, totals); items: list = []; used: set[int] = set(); drawn = [d["rect"] for d in page.get_drawings()]; pictures = [pymupdf.Rect(i["bbox"]) for i in page.get_image_info()]
     for b in boxes:
@@ -606,7 +616,7 @@ def read_page(page, number: int, left: float = 58.0, margin: float = 0) -> PageL
         rect = pymupdf.Rect(b)
         for t in labels: rect |= pymupdf.Rect(t.x0, t.y0, t.x1, t.y1)
         for t in toks: # anything already inside the picture must not appear again as text
-            if id(t) not in used and t.x1 - t.x0 < 140 and rect.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)) and not is_mark(t) and (t.italic or not re.fullmatch(r"\s*[A-D]\s*", t.text)): labels.append(t); used.add(id(t))
+            if id(t) not in used and t.x1 - t.x0 < 140 and rect.contains(pymupdf.Point((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)) and not is_mark(t) and (t.italic or not re.fullmatch(r"\s*[A-D]\s*", t.text)): labels.append(t); used.add(id(t)); rect |= pymupdf.Rect(t.x0, t.y0, t.x1, t.y1)
         items.append(Figure(rect & page.rect, number, labels))
     items += lines_of([t for t in toks if id(t) not in used], number)
     if any("\ufffd" in t.text for t in toks): flags.add("unknown symbol")
@@ -615,10 +625,46 @@ def read_page(page, number: int, left: float = 58.0, margin: float = 0) -> PageL
         r = d["rect"]
         if 1.5 < r.width < 11 and 15 < r.height < 70 and any(i[0] == "c" for i in d["items"]) and r.x0 > margin and not any(b.contains(r) for b in big): flags.add("tall brackets")
     items.sort(key=lambda i: (i.base - 9 if isinstance(i, Line) else i.rect.y0, i.x0 if isinstance(i, Line) else i.rect.x0))
-    centre_letters(items)
+    items = whole(items, left, sideways(page)); centre_letters(items)
     for f in items: # part of a sentence or formula that was drawn, such as a root sign, can't be read as text
         if isinstance(f, Figure) and f.rect.height < 62 and any(isinstance(l, Line) and f.rect.y0 < l.base - 2 < f.rect.y1 and -45 < max(f.rect.x0 - l.x1, l.x0 - f.rect.x1) < 40 and not re.fullmatch(r"[A-D]", l.plain) for l in items): flags.add("formula as picture")
     return PageLayout(items, flags)
+
+def sideways(page) -> list[pymupdf.Rect]:
+    """Text printed up the side of a graph."""
+    return [pymupdf.Rect(l["bbox"]) for b in page.get_text("dict")["blocks"] for l in b.get("lines", []) if abs(l["dir"][0]) < 0.1 and (s := "".join(k["text"] for k in l["spans"]).strip()) and not JUNK.search(s) and not re.search(r"WRITE|AREA|Leave|margin", s, re.I)]
+
+def whole(items: list, left: float, turned: list = ()) -> list:
+    """Labels a little way outside a drawing, such as the names of its axes, belong to it. So do two drawings with nothing between them."""
+    letter = lambda l: isinstance(l, Line) and re.fullmatch(r"[A-D]( [A-D]){0,3}", l.plain) and (next(t for t in l.toks if t.text.strip()).bold or " " in l.plain or l.x0 < left + 40)
+    label = lambda l: isinstance(l, Line) and len(l.plain) < 40 and not letter(l) and not re.search(r"[.?:;,=]$|=|\bFig(ure|\.)|\bTable\b|^\((?!\d*\w?\)/)|\bmarks?\b|^[•●]", l.plain) and not (l.x0 < left + 10 and re.match(r"\W*\d{1,2}(?![.\d])", l.plain) and (l.toks[0].bold or len(l.plain) > 4)) and not any(is_mark(t) or t.mono for t in l.toks)
+    grown = True
+    while grown:
+        grown = False
+        for f in [f for f in items if isinstance(f, Figure) and f.rect.width > 30 and f.rect.height > 25]:
+            r = f.rect
+            for l in [l for l in items if label(l)]:
+                x, y = (l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2; up = max(r.y0 - y, y - r.y1); side = max(r.x0 - l.x1, l.x0 - r.x1)
+                if l.x0 <= left + 40 and not (up < 16 and re.fullmatch(r"[\d.,–− -]+", l.plain) or up < 28 and re.fullmatch(r"\S.{0,24} ?/ ?\S.{0,9}", l.plain)) and not (up < -6 and len(l.plain) < 32 and (r.height > 80 or not re.search(r"[a-z]{3,} [a-z]{2,} [a-z]{2,}", l.plain))): continue
+                near = up < 16 and side < 46 and re.fullmatch(r"[\d.,–− -]+", l.plain) or up < 0 and side < 46 or up < 28 and side < 0 and (l.x0 > left + 40 or "/" in l.plain) and r.x0 - 12 < x < r.x1 + 12
+                if not near or any(k is not l and isinstance(k, Line) and not label(k) and abs(k.base - l.base) < 3 for k in items): continue
+                u = r | pymupdf.Rect(l.x0, l.y0, l.x1, l.y1)
+                if any(isinstance(k, Line) and not label(k) and u.contains(pymupdf.Point((k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2)) for k in items): continue
+                f.rect = r = u; f.labels += l.toks; items = [k for k in items if k is not l]; grown = True
+        figs = [f for f in items if isinstance(f, Figure)]
+        for t in turned:
+            f = min((f for f in figs if f.rect.width > 60 and f.rect.height > 45 and f.rect.y0 - 12 < (t.y0 + t.y1) / 2 < f.rect.y1 + 12 and max(f.rect.x0 - t.x1, t.x0 - f.rect.x1) < 40), key=lambda f: max(f.rect.x0 - t.x1, t.x0 - f.rect.x1), default=None)
+            if f and not f.rect.contains(t): f.rect = f.rect | t; grown = True
+        for a in figs:
+            for b in figs:
+                if a is b or not a in items or not b in items: continue
+                gap = max(b.rect.y0 - a.rect.y1, a.rect.y0 - b.rect.y1); side = max(b.rect.x0 - a.rect.x1, a.rect.x0 - b.rect.x1); u = a.rect | b.rect
+                if max(gap, 0) > 40 or max(side, 0) > 60 or gap > 0 and side > 0: continue
+                if any(k is not a and k is not b and (letter(k) and u.y0 - 30 < k.base < u.y1 + 30 or u.y0 < (k.base - 3 if isinstance(k, Line) else (k.rect.y0 + k.rect.y1) / 2) < u.y1 and (not isinstance(k, Line) or gap > -5 or u.contains(pymupdf.Point((k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2)))) for k in items): continue
+                a.rect = u; a.labels += b.labels; items = [k for k in items if k is not b]; grown = True
+    for f in items: # wording beside a drawing must not show in its picture
+        if isinstance(f, Figure): f.mask = [m for l in items if isinstance(l, Line) for s in [max(t.size for t in l.toks)] for m in [pymupdf.Rect(l.x0 - 1, l.base - s * 0.8, l.x1 + 1, l.base + s * 0.28)] if m.intersects(f.rect + (-5, -5, 5, 5))]
+    return items
 
 def centre_letters(items: list):
     """An option letter can be centred beside two lines of text. The line just above it belongs to that letter, not to the option before."""
@@ -628,4 +674,7 @@ def centre_letters(items: list):
 
 def crop(doc, f: Figure, pad: float = 5) -> bytes:
     r = pymupdf.Rect(f.rect.x0 - pad, f.rect.y0 - pad, f.rect.x1 + pad, f.rect.y1 + pad)
-    return doc[f.page].get_pixmap(matrix=pymupdf.Matrix(2.6, 2.6), clip=r, alpha=False).tobytes("png")
+    px = doc[f.page].get_pixmap(matrix=pymupdf.Matrix(2.6, 2.6), clip=r, alpha=False)
+    for m in f.mask:
+        if not (box := (m * pymupdf.Matrix(2.6, 2.6)).irect & px.irect).is_empty: px.set_rect(box, (255,) * px.n)
+    return px.tobytes("png")

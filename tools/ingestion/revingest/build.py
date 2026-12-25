@@ -5,6 +5,7 @@ from collections import Counter
 import pymupdf
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from . import fixes
 from .edexcel import NO_POWER
 from .packlib import load_topics, pack_topics, question_leaves, write_pack
 
@@ -150,6 +151,9 @@ def build_paper(args) -> dict:
                 if app["topics"]: q["flags"].discard("no topic")
             rec["questions"].append({"q": app, "flags": sorted(q["flags"]), "page": q.get("page", 1), "total": q["total"], "missing": q.get("missing", {}), "plain": q.get("plain") or [], "state": "auto" if not (q["flags"] - WARN_ONLY) else "review"})
             if rec["questions"][-1]["state"] == "review" or key in TYPED: rec["questions"][-1]["printed"] = printed.make(app, q, doc, assets, entries, msdoc, q["flags"], whole=key in TYPED and not (WORK / key / "ai" / f"{app['id']}.json").exists())
+        fixed = fixes.load(WORK / key / "fixes.txt")
+        for r in rec["questions"]:
+            if (lines := next((v for i, v in fixed.items() if r["q"]["id"].endswith("-" + i)), None)): fixes.apply(r, lines, doc, assets)
         nums = [int(q["number"]) for q in qs]; rec["gaps"] = [n for n in range(1, max(nums, default=0) + 1) if n not in nums]; rec["total"] = sum(q["total"] for q in qs); rec["status"] = "ok" if qs else "empty"
         d = WORK / key; (d / "img").mkdir(parents=True, exist_ok=True); used = {b["asset"] for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for b in blocks(v)} | {p["response"].get("background") for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for p in question_leaves(v)}
         for n, b in assets.items():
@@ -174,8 +178,8 @@ def blocks(q: dict):
     for p in q["parts"]: yield from walk(p)
     yield from (b for p in question_leaves(q) for b in (p.get("scheme") or {}).get("printed") or [])
 
-def run(keys: list[str], workers: int = 8) -> list[dict]:
-    jobs = [(k, *p) for k in keys for p in pairs(COURSES[k])]
+def run(keys: list[str], workers: int = 8, only: list[str] = ()) -> list[dict]:
+    jobs = [(k, *p) for k in keys for p in pairs(COURSES[k]) if not only or any(slug(f"{p[1]}-{p[3].stem}").startswith(o) for o in only)]
     names = Counter((j[0], j[2], series_of(j[4].stem) or j[4].stem) for j in jobs); clash = [n for n, c in names.items() if c > 1]
     if clash: raise ValueError(f"Two papers would be saved under one name: {clash}")
     with ProcessPoolExecutor(workers) as ex: return list(ex.map(build_paper, jobs))
@@ -192,4 +196,4 @@ def summary(recs: list[dict]) -> str:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if sys.argv[1:2] == ["--status"]: print(summary(on_disk([p.name for p in sorted(WORK.iterdir()) if p.is_dir()]))); raise SystemExit
-    ks = [k for k in (sys.argv[1:] or ["edexcel-physics"])]; r = run(ks); print(summary(r)); print([x["error"] for x in r if x["error"]][:4]); print("slowest", max(x["seconds"] for x in r))
+    ks = [k for k in (sys.argv[1:] or ["edexcel-physics"]) if k in COURSES]; r = run(ks, only=[a for a in sys.argv[1:] if a not in COURSES]) # after the course: 02-june-2017 reads just that paper again; print(summary(r)); print([x["error"] for x in r if x["error"]][:4]); print("slowest", max(x["seconds"] for x in r))

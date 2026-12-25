@@ -4,41 +4,60 @@ import re
 from pathlib import Path
 import pymupdf
 from .edexcel import Builder, finish, new_part, place, table_options, walk, walk_all, words
-from .layout import Line, Table, bars, fold_fractions, fold_roots, lines_of, read_page, rich, tokens, within
+from .layout import Line, Table, bars, fold_fractions, fold_roots, is_rule, lines_of, read_page, rich, tokens, within
 
-SKIP = re.compile(r"^(.{0,3}OCR 20\d\d|Section [A-C]\b|SECTION [A-C]\b|Answer (all|any|both)|Turn over|PLEASE DO NOT|DO NOT WRITE|BLANK PAGE|H446|PMT$|Copyright|If you (use|need) (this|additional|extra)|.{0,3}ANSWER SPACE|(EXTRA|ADDITIONAL) ANSWER)", re.I)
+SKIP = re.compile(r"^(.{0,3}OCR 20\d\d|Section [A-C]\b|SECTION [A-C]\b|Answer (all|any|both)|Turn over|PLEASE DO NOT|DO NOT WRITE|BLANK PAGE|H446|PMT$|Q\d+: .*©|If you (use|need) (this|additional|extra)|.{0,3}ANSWER SPACE|(EXTRA|ADDITIONAL) ANSWER)", re.I)
 MARK = re.compile(r"\[(\d{1,2})\]\s*$")
 
 def is_code(l: Line) -> bool:
     ink = [t for t in l.toks if t.text.strip()]; n = sum(len(t.text.strip()) for t in ink)
     return n > 0 and sum(len(t.text.strip()) for t in ink if t.mono) > 0.7 * n
 
-def add_code(b: Builder, l: Line):
-    s = "".join(t.text for t in l.toks).replace("\u00a0", " ").rstrip(); lead = len(s) - len(s.lstrip()); size = max(t.size for t in l.toks); at = l.toks[0].x0 + lead * size * 0.6; bs = b.cur["blocks"]
+GAP = "…………"
+def add_code(b: Builder, l: Line, gaps: list = ()):
+    """A line of code. A ruled line left for an answer, inside or after it, is shown as dots."""
+    s = ""; prev = None; near = sorted((g for g in gaps if -2 < g.y0 - l.base < 6), key=lambda g: g.x0)
+    for t in l.toks:
+        if t.text.strip():
+            for g in [g for g in near if g.x1 < t.x0 + (len(t.text) - len(t.text.lstrip())) * t.size * 0.6 + 4]: near.remove(g); s = s.rstrip(" ") + (" " if s.strip() and s.rstrip()[-1] not in "([." else "") + GAP + (" " if t.text.strip()[0] not in ")]." else "")
+        s += t.text
+    if near and near[-1].x0 > max(t.x1 for t in l.toks if t.text.strip()) - 4: s = s.rstrip() + ("" if s.rstrip()[-1:] in ("(", "[", ".") else " ") + GAP
+    s = s.replace("\u00a0", " ").rstrip(); lead = len(s) - len(s.lstrip()); size = max(t.size for t in l.toks); at = l.toks[0].x0 + lead * size * 0.6; bs = b.cur["blocks"]
     if bs and bs[-1].get("_code") and bs[-1]["_p"] in (l.page, l.page - 1): bs[-1]["_code"].append((at, l.base, size, s.strip(), l.page)); bs[-1]["_p"] = l.page
     else: bs.append({"type": "code", "text": "", "_code": [(at, l.base, size, s.strip(), l.page)], "_p": l.page})
 
-def lay_out_code(q: dict):
+def lay_out_code(q: dict, gaps: dict = {}):
     """Turns positions on the page into spaces and blank lines."""
     for p in walk_all(q["root"]):
         for b in p["blocks"]:
             if b.get("_code"):
                 ls = b["_code"]; left = min(x for x, *_ in ls); out = []; prev = None
                 for x, base, size, s, page in ls:
-                    if prev and prev[1] == page and base - prev[0] > size * 2.6: out.append("")
+                    if prev and prev[1] == page and base - prev[0] > size * 2.6: out.append((" " * max(0, round((g.x0 - left) / (size * 0.6))) + GAP) if (g := next((g for g in gaps.get(page, []) if prev[0] + 7 < g.y0 < base - 7), None)) else "")
                     out.append(" " * max(0, round((x - left) / (size * 0.6))) + s); prev = (base, page)
                 b["text"] = "\n".join(out)
 
+def trim(q: dict):
+    """The numbers printed beside answer lines are not part of the question."""
+    for p in walk_all(q["root"]):
+        while p["blocks"] and p["blocks"][-1]["type"] == "text" and re.fullmatch(r"\d{1,2}\.?", p["blocks"][-1]["text"].strip()): p["blocks"].pop()
+        for b in p["blocks"]:
+            if b["type"] == "text": b["text"] = re.sub(r"(?<=[:a-z])\.$", "", b["text"]) if re.fullmatch(r"[A-Z][\w -]{2,28}:?\.", b["text"]) and " " not in b["text"].strip() or b["text"].endswith(":.") else b["text"]
+
 def parse(path: Path, prefix: str):
-    doc = pymupdf.open(path); b = Builder(doc, prefix); expected = 1; ended = False
+    doc = pymupdf.open(path); b = Builder(doc, prefix); expected = 1; ended = False; gaps: dict = {}
     def close():
-        q = b.q; lay_out_code(q); finish(q, sum(p["marks"] for p in walk(q["root"]))); b.questions.append(q); b.q = None; b.stack = []
+        q = b.q; lay_out_code(q, gaps); trim(q); finish(q, sum(p["marks"] for p in walk(q["root"]))); b.questions.append(q); b.q = None; b.stack = []
     for n in range(1, len(doc)):
         if ended: break
         if doc[n].rotation: doc[n].remove_rotation()
         page = read_page(doc[n], n)
         if b.q is not None: b.q["flags"] |= page.flags
-        for it in page.items:
+        gaps[n] = [g for g in bars(doc[n]) if g.width > 14] + [pymupdf.Rect(t.x0, t.base, t.x1, t.base) for t in tokens(doc[n]) if is_rule(t)]
+        for at, it in enumerate(page.items):
+            if isinstance(it, Line) and re.match(r"OCR is committed to seeking|Oxford Cambridge and RSA|Copyright Information", it.plain):
+                ended = True
+                if b.q is not None and b.cur["blocks"] and b.cur["blocks"][-1]["type"] == "figure": b.cur["blocks"].pop() # the logo
             if isinstance(it, Line) and re.match(r"END OF QUESTION PAPER|(EXTRA|ADDITIONAL) ANSWER SPACE", it.plain, re.I): ended = True
             if ended: break
             if not isinstance(it, Line):
@@ -64,7 +83,9 @@ def parse(path: Path, prefix: str):
                 it = drop_mark(it); s = it.plain if it else ""
             b.q["source"].extend(words(re.sub(r"[._…]{4,}", " ", s)))
             if s and it is not None:
-                if is_code(it) and not re.match(r"^\(([a-h]|i{1,3}|iv|v)\)", s): add_code(b, it)
+                last = b.cur["blocks"][-1] if b.cur["blocks"] else {}; after = page.items[at + 1] if at + 1 < len(page.items) else None
+                name = is_code(it) and last.get("type") == "text" and last.get("_y") is not None and last["_p"] == it.page and 0 < it.base - last["_y"] < 17.5 and not re.search(r"[.:;?!]$", last["text"]) and not re.match(r"\d\d?\s", s) and not (isinstance(after, Line) and is_code(after) and after.base - it.base < 17.5) # the name of a variable at the start of a line of a sentence
+                if is_code(it) and not name and not re.match(r"^\(([a-h]|i{1,3}|iv|v)\)", s): add_code(b, it, gaps[n])
                 elif re.fullmatch(r"\d{1,2}", s) and max(t.size for t in it.toks) < 9: b.q["flags"].add("stray number")
                 else: place(b, it, s, 0)
             if m and ink[-1].x1 > 430:

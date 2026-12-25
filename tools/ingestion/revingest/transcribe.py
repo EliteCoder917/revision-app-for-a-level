@@ -112,6 +112,7 @@ def convert(reply: dict, base: dict, total: int, plain: str, pics: list[bytes], 
             elif k == "code" and b.get("text"): seen.append(b["text"]); out.append({"type": "code", "text": b["text"].replace("\t", "    ").strip("\n")})
             elif k == "table" and b.get("rows"): seen.append(" ".join(c for r in b["rows"] for c in r)); w = max(len(r) for r in b["rows"]); out.append({"type": "table", "rows": [[rich(c) for c in r] + [""] * (w - len(r)) for r in b["rows"]], "headerRow": True})
             elif k == "figure":
+                if b.get("keep"): out.append({"type": "figure", "asset": b["keep"], "alt": spoken(b.get("description") or "Diagram")[:300]}); continue
                 i = b.get("image", 0)
                 if not 0 <= i < len(pics): raise ValueError("figure from the wrong picture")
                 spot = None if b.get("exact") else finder.place(seq, next(n for n, x in enumerate(seq) if x is b), pics, b.get("box") or [0, 0, 1000, 1000], i)
@@ -317,6 +318,7 @@ def one(g: Gemini, k: str, r: dict, q: dict) -> str:
         if "intro" in h: reply["intro"] = h["intro"]
         for lab, edit in h.get("parts", {}).items(): next(p for p in reply["parts"] if re.sub(r"\s+", "", p["label"]) == lab).update(edit)
         for b in [*reply["intro"], *(b for p in reply["parts"] for b in p["intro"])]: # a drawing taken straight from a page of the paper, for pictures that were cut short: box in points
+            if b.get("read"): b["keep"] = list(dict.fromkeys(re.findall(r'"([^"]+-\d+\.png)"', json.dumps(q["q"], ensure_ascii=False))))[b["read"] - 1] # a drawing the reader already found
             if b.get("page"):
                 pg = pymupdf.open(ROOT / r["qp"])[b.pop("page") - 1]; pg.remove_rotation(); x0, y0, x1, y1 = b["box"]; W, H = pg.rect.width, pg.rect.height
                 pics = [*pics, pg.get_pixmap(matrix=pymupdf.Matrix(2, 2), colorspace=pymupdf.csGRAY, alpha=False).tobytes("png")]; b["image"] = len(pics) - 1; b["exact"] = True; b["box"] = [int(y0 / H * 1000), int(x0 / W * 1000), int(y1 / H * 1000), int(x1 / W * 1000)]

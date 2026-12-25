@@ -7,7 +7,7 @@ import pymupdf
 from .layout import Figure, Line, Table, crop, read_page, rich
 
 ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii")
-SKIP = re.compile(r"^(SECTION [A-D]|Answer ALL|Answer all|Write your answers|Some questions must|If you change your mind|mark your new answer|and then mark your|Questions? \d+ (to|–|-) ?\d+|TOTAL FOR|BLANK|Question \d+ continued|\(?Total for (Multiple|Section)|Turn over|END|DO NOT|Leave|blank$|For questions? \d|indicate your answer|PLEASE CHECK|Put a cross|Use the space|Source:|\(Source)", re.I)
+SKIP = re.compile(r"^(SECTION [A-D]|Answer ALL|Answer all|Write your answers|Some questions must|If you change your mind|mark your new answer|and then mark your|Questions? \d+ (to|–|-) ?\d+|TOTAL FOR|BLANK|Question \d+ continued|\(?Total for (Multiple|Section)|Turn over|END|DO NOT|Leave|blank$|For questions? \d|indicate your answer|PLEASE CHECK|\S*\.(?:JPE?G|PNG)\)?$|[a-z]+-\d{4,}\)$|Put a cross|Use the space|Source:|\(Source)", re.I)
 TOTAL = re.compile(r"\(Total for Question\s*(\d+)\s*(?:is|=)\s*(\d+)\s*marks?\)", re.I)
 REFER = re.compile(r"Questions?\s+(\d{1,2})\s*(?:(?:and|to|,|–|-)\s*(\d{1,2}))?.{0,40}\b(?:refer|relate|use the|are about|is about)", re.I)
 MARK = re.compile(r"^\((\d{1,2})\)$")
@@ -22,7 +22,9 @@ class Builder:
     def text(self, s: str, line: Line | None = None):
         if not s or self.cur is None: return
         b = self.cur["blocks"]
-        if b and b[-1]["type"] == "text" and line is not None and b[-1].get("_y") is not None and b[-1]["_p"] == line.page and 0 < line.base - b[-1]["_y"] < 17.5 and not s.startswith("•"):
+        near = b and b[-1]["type"] == "text" and line is not None and b[-1].get("_y") is not None and b[-1]["_p"] == line.page and line.base - b[-1]["_y"]
+        if near and 0 < near < 17.5 and (re.search(r"\S ?= ?[^=]{1,40}$", b[-1]["text"]) and not re.search(r"[.,:;]$", b[-1]["text"]) and re.match(r"[^=]{1,70} ?= ?[^=]{1,40}$", s) or re.search(r"\bwhere \S+ is |^\$[^$]+\$ is ", b[-1]["text"]) and re.match(r"\$[^$]+\$ is ", s) and not re.search(r"\band$", b[-1]["text"])): near = 99 # each quantity in a list of data keeps its own line
+        if near and 0 < near < (34 if re.match(r"[a-z]", s) and "=" not in s and len(b[-1]["text"]) > 30 and "$((" in b[-1]["text"][-90:] and not re.search(r"[.?!:;,”]$", b[-1]["text"]) else 17.5) and not re.match(r"•|\d{1,2}\. \S", s): # a line with a fraction in it sits further from the next
             b[-1]["text"] += " " + s; b[-1]["_y"] = line.base
         else: b.append({"type": "text", "text": s, "_y": line.base if line else None, "_p": line.page if line else None})
     def see(self, n: int, it, into: dict | None = None):
@@ -51,7 +53,9 @@ def parse(path: Path, prefix: str) -> tuple[list[dict], dict[str, bytes]]:
         for it in page.items:
             if isinstance(it, Line) and b.q is None:
                 r = REFER.search(it.plain)
-                if r: b.shared = new_part(); b.span = range(int(r[1]), int(r[2] or r[1]) + 1); b.stack = [b.shared]; continue
+                if r: b.shared = new_part(); b.span = range(int(r[1]), int(r[2] or r[1]) + 1); b.stack = [b.shared]
+                if r and (more := re.search(r"\brefer to (?!the (?:information|following|diagram|graph|table|text|passage))(.{15,})", it.plain)): t = rich(it); k = t.find("refer to ") + 9; b.text(t[k].upper() + t[k + 1:], it) # the information itself starts on this line
+                if r: continue
             if not isinstance(it, Line):
                 if b.q is None and b.shared is not None and b.stack and b.stack[0] is b.shared:
                     b.see(n, it, b.shared)
@@ -136,7 +140,10 @@ def place(b: Builder, it: Line, s: str, skip: int):
         return
     o = b.cur.get("options") if b.cur else None
     if o and t and it.x0 > 70 and len(o) < 5 and not re.match(r"^\(", t): o[-1][1] = (o[-1][1] + " " + t).strip(); return # wrapped option
-    if t: b.text(t, it)
+    t = re.sub(r"([.?])(?: ?\.)+$", r"\1", t) # what is left of a dotted line
+    t = re.sub(r"^\\\* ?(?=[A-Z])", "", re.sub(r"\$(\d+)\^\((st|nd|rd|th)\)\$", r"\1\2", re.sub(r"([Tt]ick) \(3\)", r"\1 (✓)", t))) # a star only marks a question where the quality of writing counts
+    if t and t not in ".": b.text(t, it)
+    if t and b.cur and (bs := b.cur["blocks"]) and bs[-1]["type"] == "text": bs[-1]["text"] = re.sub(r"\b(sub|[Bb]readth|[Dd]epth|[Nn]on|[Mm]ulti)- (?=[a-z])", r"\1-", bs[-1]["text"]) # a word split between two lines
 
 def room_to_write(it: Line) -> bool:
     """True when nothing, or a wide gap, follows the equals sign. "T = al" in the middle of a page is a formula, not an answer line."""
