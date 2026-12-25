@@ -50,8 +50,8 @@ See [docs/importing.md](docs/importing.md). Imported packs are saved in `local-p
 
 - **Always on:** multiple choice, numbers, exact answers and maths expressions are marked by fixed rules on your PC.
 - **Self-marking:** tick off the mark scheme's points. This needs no AI at all.
-- **AI, optional:** a model on your PC, or your group's server. Totals and grades are always worked out in code, never by AI.
-- **Gemini is off.** Google's [terms](https://ai.google.dev/gemini-api/terms) require users to be 18 or over, don't allow it in apps likely to be used by under-18s, and require a paid plan for UK users. The integration is built but has only been tested with stand-in replies, and both the server and the database refuse to use it until an eligible owner turns it on.
+- **AI, optional:** Gemini, a model on your PC, or your group's server. Totals and grades are always worked out in code, never by AI.
+- **Gemini:** choose **Google Gemini, with my own key** in Settings and paste a key from [Google AI Studio](https://aistudio.google.com/). Windows stores the key on that PC. It's never synced, backed up or put in this repository. The group server can use Gemini too. Google's [terms](https://ai.google.dev/gemini-api/terms) say everyone using it must be 18 or over, and UK apps shared with other people need the paid plan.
 
 ## More
 

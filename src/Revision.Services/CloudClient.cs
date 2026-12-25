@@ -11,7 +11,7 @@ public enum AuthError { None, Invalid, NotVerified, BadCode, WeakPassword, RateL
 public sealed class AuthException(AuthError e, string m) : Exception(m) { public AuthError Error { get; } = e; }
 public sealed class AuthSession { public string AccessToken { get; set; } = ""; public string RefreshToken { get; set; } = ""; public DateTime Expires { get; set; } public string UserId { get; set; } = ""; public string Email { get; set; } = ""; }
 public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines, string Status = "active", string Role = "member");
-public sealed record GroupMember(string UserId, string Email, string Role, string Status);
+public sealed record GroupMember(string UserId, string Email, string Role, string Status, int CreditPence = 0) { public string Credit => CreditPence > 0 ? $"£{CreditPence / 100.0:0.00} credit" : ""; }
 public sealed record GroupInfo(int Budget, bool AiEnabled, string Provider, List<GroupMember> Members);
 public sealed record OnlinePack(string Id, string Version, string Title, string Path, string Sha, long Bytes, string Licence);
 public sealed record UsageLine(DateTime At, string Operation, string Model, string Status, int Units, double Pence);
@@ -106,9 +106,11 @@ public sealed partial class CloudClient(HttpClient http, AppConfig cfg, ICredent
 
     // ---------- group owner controls (checked again on the server) ----------
     async Task<JsonNode?> Rpc(string name, object args, CancellationToken ct) => await Send(HttpMethod.Post, "/rest/v1/rpc/" + name, args, await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in first."), ct);
-    public async Task<GroupInfo> Group(CancellationToken ct = default) { var j = (await Rpc("admin_group", new { }, ct))!; var s = j["settings"]!; return new((int)s["daily_budget"]!, (bool)s["ai_enabled"]!, (string)s["ai_provider"]!, j["members"]!.AsArray().Select(m => new GroupMember((string)m!["user_id"]!, (string?)m["email"] ?? "", (string)m["role"]!, (string)m["status"]!)).ToList()); }
+    public async Task<GroupInfo> Group(CancellationToken ct = default) { var j = (await Rpc("admin_group", new { }, ct))!; var s = j["settings"]!; return new((int)s["daily_budget"]!, (bool)s["ai_enabled"]!, (string)s["ai_provider"]!, j["members"]!.AsArray().Select(m => new GroupMember((string)m!["user_id"]!, (string?)m["email"] ?? "", (string)m["role"]!, (string)m["status"]!, (int)Math.Floor(((double?)m["credit_micropence"] ?? 0) / 1_000_000))).ToList()); }
     public Task SetMember(string user, string status, CancellationToken ct = default) => Rpc("admin_set_member", new { p_user = user, p_status = status }, ct);
     public Task SetBudget(int budget, CancellationToken ct = default) => Rpc("admin_set_budget", new { p_budget = budget }, ct);
+    /// <summary>Records money received from one person. Only that person can spend it.</summary>
+    public Task AddCredit(string user, int pence, string reference, CancellationToken ct = default) => Rpc("admin_add_credit", new { p_user = user, p_pence = pence, p_reference = reference }, ct);
     public Task SetAi(bool on, CancellationToken ct = default) => Rpc("admin_set_ai", new { p_enabled = on }, ct);
 
     // ---------- packs the owner has permission to share ----------

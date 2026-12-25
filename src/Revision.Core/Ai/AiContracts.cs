@@ -27,6 +27,7 @@ public static class MarkingPrompt
         You are marking one exam answer against the supplied mark scheme. Return only JSON matching the schema.
         Rules:
         - Award marks only for criteria listed in the scheme. Use their exact IDs. Never exceed a criterion's marks.
+        - If a part lists no criteria, judge the answer against its notes. Leave criteria empty and set levelMark to the total marks earned.
         - A dependent criterion can only be awarded when the criteria it depends on are awarded.
         - Accept equivalent wording, equivalent maths and other valid methods the scheme allows.
         - A correct final number alone does not prove the method. If working is required and missing, do not award method marks.
@@ -45,13 +46,15 @@ public static class MarkingPrompt
         {
             b.AppendLine().AppendLine($"PART id={p.Id} label={p.Label} marks={p.Marks}"); foreach (var x in p.Blocks) Block(b, x); var s = p.Scheme!;
             b.AppendLine("MARK SCHEME"); foreach (var c in s.Criteria) b.AppendLine($"- id={c.Id} marks={c.Marks} kind={c.Kind}{(c.DependsOn is { Count: > 0 } d ? " dependsOn=" + string.Join("+", d) : "")}{(c.Route != null ? " route=" + c.Route : "")}: {c.Text}");
-            foreach (var l in s.Levels ?? []) b.AppendLine($"- level {l.Level} ({l.Min}-{l.Max} marks): {l.Text}");
+            if (Whole(s)) b.AppendLine($"No separate criteria. Use the notes and set levelMark from 0 to {p.Marks}."); foreach (var l in s.Levels ?? []) b.AppendLine($"- level {l.Level} ({l.Min}-{l.Max} marks): {l.Text}");
             if (s.Value != null) b.AppendLine($"Expected value: {s.Value} {s.Unit} tolerance {s.Tolerance?.ToString() ?? "about 0.5%"}{(s.SigFigs is { } sf ? $", {sf} s.f." : "")}"); if (s.Expression != null) b.AppendLine($"Expected expression: {s.Expression}"); if (s.Notes != null) b.AppendLine("Notes: " + s.Notes);
             var a = r.Answers.TryGetValue(p.Id, out var ans) ? ans : new StudentResponse();
             b.AppendLine($"<student_answer part=\"{p.Id}\">").AppendLine(Clean(Render(a))).AppendLine("</student_answer>");
         }
         return b.ToString();
     }
+    /// <summary>The scheme is a passage of guidance rather than separate marking points, so it gets one overall mark.</summary>
+    public static bool Whole(Scheme s) => s.Criteria.Count == 0 && s.Levels is not { Count: > 0 };
     public static string Render(StudentResponse a)
     {
         var t = a.Latex; if (a.Choices is { Count: > 0 }) t += "\nChosen: " + string.Join(", ", a.Choices); if (!string.IsNullOrEmpty(a.Unit)) t += "\nUnit: " + a.Unit;
@@ -85,6 +88,7 @@ public static class MarkingValidator
             foreach (var c in crit.Where(c => c.Awarded > 0)) foreach (var d in s.Criteria.First(z => z.Id == c.Id).DependsOn ?? []) if (crit.FirstOrDefault(z => z.Id == d) is not { Awarded: > 0 }) return Review("A mark was given without the point it depends on.");
             int total;
             if (s.Levels is { Count: > 0 }) { if (x.LevelMark is not { } lm || lm < 0 || lm > p.Marks || lm > 0 && !s.Levels.Any(l => lm >= l.Min && lm <= l.Max)) return Review("The level mark isn't valid."); total = lm; }
+            else if (MarkingPrompt.Whole(s)) { if (x.LevelMark is not { } lm || lm < 0 || lm > p.Marks) return Review("The reply didn't give a valid mark."); total = lm; }
             else { int R(string? r) => crit.Where(c => s.Criteria.First(d => d.Id == c.Id).Route == r).Sum(c => c.Awarded); total = R(null) + s.Criteria.Where(c => c.Route != null).Select(c => c.Route).Distinct().Select(R).DefaultIfEmpty(0).Max(); total = Math.Min(total, p.Marks); }
             var causes = (x.Causes ?? []).Select(c => Enum.TryParse<LossCause>(c, true, out var v) ? v : LossCause.Other).Distinct().ToList();
             return new PartMark { PartId = p.Id, Max = p.Marks, Awarded = total, Source = MarkSource.Ai, Model = model, Criteria = crit, Feedback = Cut(x.Feedback, 1200), Explanation = Cut(x.Explanation, 4000), NeedsReview = x.Uncertain, ReviewReason = x.Uncertain ? "The marker wasn't sure. Check it against the scheme." : null, Uncertainties = x.Uncertainties, Causes = total < p.Marks ? causes.Count > 0 ? causes : [LossCause.Other] : null };

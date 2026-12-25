@@ -9,19 +9,22 @@ namespace Revision.Services;
 static class Http
 {
     /// <summary>Sends a request and turns transport failures into clear errors.</summary>
-    public static async Task<JsonNode> Json(HttpClient h, HttpRequestMessage m, TimeSpan timeout, CancellationToken ct)
+    public static async Task<JsonNode> Json(HttpClient h, HttpRequestMessage m, TimeSpan timeout, CancellationToken ct, Func<HttpStatusCode, JsonNode?, AiException?>? explain = null)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(timeout);
         try
         {
             using var r = await h.SendAsync(m, cts.Token); var body = await r.Content.ReadAsStringAsync(cts.Token); JsonNode? j = null; try { j = JsonNode.Parse(body); } catch (System.Text.Json.JsonException) { }
             if (r.IsSuccessStatusCode) return j ?? throw new AiException(AiFailure.BadResponse, "The service sent an unreadable reply.");
-            var code = j is JsonObject ? (string?)j["code"] : null; var retry = r.Headers.RetryAfter?.Delta;
+            if (explain?.Invoke(r.StatusCode, j) is { } known) throw known;
+            var code = j is JsonObject && j["code"] is JsonValue cv && cv.TryGetValue<string>(out var cs) ? cs : null; var retry = r.Headers.RetryAfter?.Delta;
             throw (r.StatusCode, code) switch
             {
                 (_, "gemini_disabled" or "provider_disabled") => new AiException(AiFailure.Disabled, "AI marking is switched off for this group."),
                 (_, "not_configured") => new AiException(AiFailure.NotConfigured, "AI marking hasn't been set up yet."),
                 (_, "out_of_allowance") => new AiException(AiFailure.OutOfAllowance, "You've used today's AI requests."),
+                (_, "out_of_credit") => new AiException(AiFailure.OutOfAllowance, "Your own credit has run out."),
+                (_, "spending_limit") => new AiException(AiFailure.OutOfAllowance, "This month's free requests have run out."),
                 (HttpStatusCode.TooManyRequests, _) => new AiException(AiFailure.RateLimited, "The AI service is busy. Your answer is queued.", retry ?? TimeSpan.FromSeconds(30)),
                 (HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, _) => new AiException(AiFailure.Unauthorised, "Log in again to use AI marking."),
                 ( >= HttpStatusCode.InternalServerError, _) => new AiException(AiFailure.ProviderError, "The AI service had a problem. Your answer is queued."),
@@ -52,6 +55,35 @@ public sealed class OpenAiCompatibleProvider(HttpClient http, Uri? endpoint, str
     }
     public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var (t, i, o) = await Chat(MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, r.Images, ct); return new(MarkingValidator.Validate(t, r.Parts, model), model, i, o); }
     public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var (t, _, _) = await Chat(GenerationPrompt.System, GenerationPrompt.User(r), null, null, ct); return (GenerationPrompt.Parse(t, r, model), model); }
+}
+
+/// <summary>Google Gemini with the user's own key. The key comes from Windows Credential Manager and only ever goes to Google.</summary>
+public sealed class GeminiProvider(HttpClient http, string? key, string model) : IAiProvider
+{
+    public const string DefaultModel = "gemini-3.5-flash-lite";
+    public string Name => $"Google Gemini ({model})";
+    public bool Configured => !string.IsNullOrWhiteSpace(key) && model != "";
+    public bool SupportsImages => false; // photos and drawings are never uploaded
+    async Task<(string text, int i, int o)> Ask(string system, string user, string? schema, CancellationToken ct)
+    {
+        if (!Configured) throw new AiException(AiFailure.NotConfigured, "Add your Gemini key in Settings first.");
+        var cfg = new JsonObject { ["temperature"] = 0, ["maxOutputTokens"] = 8192, ["responseMimeType"] = "application/json", ["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = "low" } }; if (schema != null) cfg["responseJsonSchema"] = JsonNode.Parse(schema);
+        var body = new JsonObject { ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = system }) }, ["contents"] = new JsonArray(new JsonObject { ["role"] = "user", ["parts"] = new JsonArray(new JsonObject { ["text"] = user }) }), ["generationConfig"] = cfg };
+        var m = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent") { Content = JsonContent.Create(body) }; m.Headers.Add("x-goog-api-key", key!.Trim());
+        var j = await Http.Json(http, m, TimeSpan.FromMinutes(2), ct, (s, e) => s switch
+        {
+            HttpStatusCode.BadRequest when e?.ToJsonString().Contains("API_KEY_INVALID") == true => new AiException(AiFailure.Unauthorised, "Google didn't accept that key. Check it in Settings."),
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new AiException(AiFailure.Unauthorised, "Google didn't accept that key. Check it in Settings."),
+            HttpStatusCode.NotFound => new AiException(AiFailure.NotConfigured, $"Google doesn't have a model called {model}."),
+            HttpStatusCode.TooManyRequests => new AiException(AiFailure.RateLimited, "You've reached Google's limit for now. Your answer is queued.", TimeSpan.FromMinutes(1)),
+            _ => null
+        });
+        var c = j["candidates"]?[0]; var t = string.Concat((c?["content"]?["parts"]?.AsArray() ?? []).Where(p => (bool?)p?["thought"] != true).Select(p => (string?)p?["text"]));
+        if (t == "" || (string?)c?["finishReason"] is { } f and not "STOP") throw new AiException(AiFailure.BadResponse, "Gemini didn't return a complete reply.");
+        var u = j["usageMetadata"]; return (t, (int?)u?["promptTokenCount"] ?? 0, ((int?)u?["candidatesTokenCount"] ?? 0) + ((int?)u?["thoughtsTokenCount"] ?? 0));
+    }
+    public async Task<MarkingReply> MarkAsync(MarkingRequest r, CancellationToken ct) { var (t, i, o) = await Ask(MarkingPrompt.System, MarkingPrompt.User(r), MarkingPrompt.Schema, ct); return new(MarkingValidator.Validate(t, r.Parts, model), model, i, o); }
+    public async Task<(Question, string)> GenerateAsync(GenerationRequest r, CancellationToken ct) { var (t, _, _) = await Ask(GenerationPrompt.System, GenerationPrompt.User(r), null, ct); return (GenerationPrompt.Parse(t, r, model), model); }
 }
 
 /// <summary>The shared service. Provider keys, limits and usage all live on the server.</summary>

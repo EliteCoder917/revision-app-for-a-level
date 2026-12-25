@@ -54,21 +54,24 @@ public static class Theme
 /// <summary>Everything the view models share.</summary>
 public sealed class Services : IDisposable
 {
-    public AppConfig Config { get; } public string DataDir { get; } public Store Store { get; } public MarkingService Marking { get; } public CloudClient Cloud { get; } public Updater Updates { get; } public HttpClient Http { get; } = new() { Timeout = Timeout.InfiniteTimeSpan }; readonly GatewayProvider _gate;
+    public AppConfig Config { get; } public string DataDir { get; } public Store Store { get; } public MarkingService Marking { get; } public CloudClient Cloud { get; } public Updater Updates { get; } public HttpClient Http { get; } = new() { Timeout = Timeout.InfiniteTimeSpan }; readonly GatewayProvider _gate; readonly ICredentialStore _creds;
     public Profile? Profile { get; set; }
     public Services(AppConfig c, string dir, ICredentialStore? creds = null, HttpClient? http = null)
-    { Config = c; DataDir = dir; if (http != null) Http = http; Store = new Store(new Database(Path.Combine(dir, "revise.db"))); Cloud = new CloudClient(Http, c, creds ?? new WindowsCredentials("Revise")); _gate = new GatewayProvider(Http, c, Cloud.Token); Marking = new MarkingService(Store, Provider); Updates = new Updater(c); }
+    { Config = c; DataDir = dir; if (http != null) Http = http; Store = new Store(new Database(Path.Combine(dir, "revise.db"))); _creds = creds ?? new WindowsCredentials("Revise"); Cloud = new CloudClient(Http, c, _creds); _gate = new GatewayProvider(Http, c, Cloud.Token); Marking = new MarkingService(Store, Provider); Updates = new Updater(c); }
     public void Start() { Install([Path.Combine(AppContext.BaseDirectory, "packs")]); Marking.Start(); Task.Run(() => { try { if (Install(Library()).Any(l => l.Contains("added"))) PacksChanged?.Invoke(); } catch (ObjectDisposedException) { } }); }
     /// <summary>Raised when packs from a watched folder finish installing in the background.</summary>
     public event Action? PacksChanged;
     List<string> Library() { var d = new List<string>(Config.LibraryFolders); if (Store.Setting("app", "library") is { Length: > 0 } l) d.AddRange(l.Split('|')); return d; }
 
-    /// <summary>The provider chosen in Settings: off, a model on this PC, or the group's server.</summary>
+    /// <summary>The provider chosen in Settings: off, Gemini with the user's own key, a model on this PC, or the group's server.</summary>
     public IAiProvider? Provider() => (Store.Setting("app", "ai-mode") ?? "off") switch
     {
         "local" => new OpenAiCompatibleProvider(Http, Uri.TryCreate(Store.Setting("app", "ai-url") ?? "http://localhost:11434/v1", UriKind.Absolute, out var u) ? u : null, Store.Setting("app", "ai-model") ?? "", timeout: TimeSpan.FromSeconds(int.TryParse(Store.Setting("app", "ai-timeout"), out var s) ? Math.Clamp(s, 10, 900) : 180)),
+        "gemini" => new GeminiProvider(Http, GeminiKey, Store.Setting("app", "gemini-model") is { Length: > 0 } g ? g : GeminiProvider.DefaultModel),
         "group" when Cloud.Current != null => _gate, _ => null
     };
+    /// <summary>Kept in Windows Credential Manager, never in the database, backups, sync or logs.</summary>
+    public string? GeminiKey { get => _creds.Read("gemini-key"); set { if (string.IsNullOrWhiteSpace(value)) _creds.Delete("gemini-key"); else _creds.Write("gemini-key", value.Trim()); } }
     public bool SpendCredit { set => _gate.SpendCredit = value; }
 
     /// <summary>Checks the sample packs and every watched folder.</summary>

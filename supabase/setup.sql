@@ -14,14 +14,14 @@ create table if not exists public.app_settings (
   reset_time time not null default '00:00',
   reset_zone text not null default 'Europe/London',
   ai_enabled boolean not null default false,
-  ai_provider text not null default 'openai_compatible' check (ai_provider in ('openai_compatible', 'gemini')),
-  -- Google's terms don't allow Gemini in apps likely to be used by under-18s, so this stays off for a student group.
-  allow_gemini boolean not null default false,
+  ai_provider text not null default 'gemini' check (ai_provider in ('openai_compatible', 'gemini')),
+  -- A second switch for Gemini. The server also needs ALLOW_GEMINI=true. Everyone using it must be 18 or over.
+  allow_gemini boolean not null default true,
   topups_enabled boolean not null default false,
   sandbox_payments boolean not null default false,
   requests_per_minute integer not null default 6 check (requests_per_minute between 1 and 600),
-  monthly_limit_micropence bigint not null default 0 check (monthly_limit_micropence >= 0), -- 0 means no paid spending
-  hold_micropence bigint not null default 5000000 check (hold_micropence > 0),
+  monthly_limit_micropence bigint not null default 0 check (monthly_limit_micropence >= 0), -- the most the owner will spend on everyone's free requests each month; 0 means no limit
+  hold_micropence bigint not null default 5000000 check (hold_micropence > 0), -- set aside from the payer's own credit while a request runs
   last_remainder_seq bigint not null default 0
 );
 insert into public.app_settings (id) values (true) on conflict do nothing;
@@ -93,7 +93,8 @@ begin
 end $$;
 
 -- ===== 20261224000200_allowance_and_usage.sql =====
--- Daily AI allowance, usage ledger and optional credit. 1p = 1,000,000 micropence.
+-- Daily AI allowance, usage ledger and personal credit. 1p = 1,000,000 micropence.
+-- Credit belongs to one account. Every row carries that account's ID, and nothing moves credit between accounts.
 create table if not exists public.daily_snapshots (day date primary key, budget integer not null, members integer not null, next_reset timestamptz not null, created_at timestamptz not null default now());
 create table if not exists public.daily_allocations (
   day date not null references public.daily_snapshots (day) on delete cascade, user_id uuid not null references auth.users (id) on delete cascade,
@@ -141,7 +142,7 @@ end $$;
 
 -- Server only. Reserves one unit before the provider is called. Repeating a request ID never costs more.
 create or replace function public.reserve_request(p_user uuid, p_request text, p_operation text, p_use_credit boolean default false, p_now timestamptz default now()) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare s public.app_settings; d date; u public.usage_ledger; src text; cached text; nr timestamptz;
+declare s public.app_settings; d date; u public.usage_ledger; src text; cached text; nr timestamptz; capped boolean;
 begin
   select * into s from public.app_settings;
   if not private.is_active(p_user) then return jsonb_build_object('ok', false, 'code', 'not_member'); end if;
@@ -156,14 +157,15 @@ begin
     if u.status = 'reserved' then perform public.release_request(p_user, p_request); end if;
   end if;
   if (select count(*) from public.usage_ledger where user_id = p_user and created_at > p_now - interval '1 minute' and request_id <> p_request) >= s.requests_per_minute then return jsonb_build_object('ok', false, 'code', 'rate_limited'); end if;
-  update public.daily_allocations set reserved = reserved + 1 where day = d and user_id = p_user and used + reserved < units;
-  if found then src := 'free';
-  elsif p_use_credit and s.topups_enabled then
-    if coalesce((select sum(cost_micropence) from public.usage_ledger where source = 'credit' and status = 'settled' and created_at >= date_trunc('month', p_now)), 0) + s.hold_micropence > s.monthly_limit_micropence then return jsonb_build_object('ok', false, 'code', 'spending_limit', 'next_reset', nr); end if;
+  -- The owner's monthly limit only covers free requests. It never stops anyone spending credit they paid for.
+  capped := s.monthly_limit_micropence > 0 and coalesce((select sum(cost_micropence) from public.usage_ledger where source = 'free' and status = 'settled' and created_at >= date_trunc('month', p_now)), 0) >= s.monthly_limit_micropence;
+  if not capped then update public.daily_allocations set reserved = reserved + 1 where day = d and user_id = p_user and used + reserved < units; end if;
+  if not capped and found then src := 'free';
+  elsif p_use_credit then -- only this person's own balance is ever looked at or reduced
     update public.credit_accounts set held_micropence = held_micropence + s.hold_micropence where user_id = p_user and balance_micropence - held_micropence >= s.hold_micropence;
-    if not found then return jsonb_build_object('ok', false, 'code', 'out_of_allowance', 'next_reset', nr); end if;
+    if not found then return jsonb_build_object('ok', false, 'code', 'out_of_credit', 'next_reset', nr); end if;
     src := 'credit';
-  else return jsonb_build_object('ok', false, 'code', 'out_of_allowance', 'next_reset', nr); end if;
+  else return jsonb_build_object('ok', false, 'code', case when capped then 'spending_limit' else 'out_of_allowance' end, 'next_reset', nr); end if;
   insert into public.usage_ledger (user_id, request_id, day, operation, source, status, hold_micropence, created_at) values (p_user, p_request, d, p_operation, src, 'reserved', case when src = 'credit' then s.hold_micropence else 0 end, p_now)
   on conflict (user_id, request_id) do update set day = excluded.day, source = excluded.source, status = 'reserved', hold_micropence = excluded.hold_micropence, created_at = excluded.created_at;
   return jsonb_build_object('ok', true, 'replay', false, 'source', src);
@@ -212,6 +214,22 @@ begin
   return true;
 end $$;
 
+-- Owner or admin records money received outside the app, such as a bank transfer. A negative amount corrects a mistake or records a refund.
+create or replace function public.admin_add_credit(p_user uuid, p_pence integer, p_reference text) returns bigint language plpgsql security definer set search_path = '' as $$
+declare left_over bigint;
+begin
+  if not private.is_admin(auth.uid()) then raise exception 'admins only' using errcode = '42501'; end if;
+  if p_pence is null or p_pence = 0 or abs(p_pence) > 20000 then raise exception 'enter an amount up to £200'; end if;
+  if length(coalesce(trim(p_reference), '')) < 3 then raise exception 'add a reference'; end if;
+  if not exists (select 1 from public.members where user_id = p_user) then raise exception 'unknown member'; end if;
+  insert into public.credit_ledger (user_id, kind, amount_micropence, reference) values (p_user, case when p_pence > 0 then 'topup' else 'refund' end, p_pence::bigint * 1000000, 'manual:' || trim(p_reference)) on conflict (kind, reference) do nothing;
+  if not found then raise exception 'that reference has already been used'; end if;
+  insert into public.credit_accounts (user_id) values (p_user) on conflict (user_id) do nothing;
+  update public.credit_accounts set balance_micropence = balance_micropence + p_pence::bigint * 1000000 where user_id = p_user and balance_micropence + p_pence::bigint * 1000000 >= held_micropence returning balance_micropence into left_over;
+  if not found then raise exception 'that is more than they have left'; end if;
+  return left_over / 1000000;
+end $$;
+
 create or replace function public.my_usage() returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); d date; a public.daily_allocations; s public.app_settings; m public.members;
 begin
@@ -219,8 +237,8 @@ begin
   d := private.ensure_day(); select * into s from public.app_settings; select * into m from public.members where user_id = me; select * into a from public.daily_allocations where day = d and user_id = me;
   return jsonb_build_object('used', coalesce(a.used + a.reserved, 0), 'limit', coalesce(a.units, 0), 'next_reset', (select next_reset from public.daily_snapshots where day = d),
     'credit_micropence', coalesce((select balance_micropence - held_micropence from public.credit_accounts where user_id = me), 0),
-    'ai_enabled', s.ai_enabled and coalesce(m.status = 'active', false) and (s.ai_provider <> 'gemini' or s.allow_gemini), 'topups_enabled', s.topups_enabled, 'status', m.status, 'role', m.role,
-    'lines', coalesce((select jsonb_agg(x) from (select created_at as at, operation, coalesce(model, '') as model, status, case when source = 'free' and status = 'settled' then units else 0 end as units, cost_micropence from public.usage_ledger where user_id = me order by created_at desc limit 40) x), '[]'::jsonb));
+    'ai_enabled', s.ai_enabled and coalesce(m.status = 'active', false) and (s.ai_provider <> 'gemini' or s.allow_gemini), 'topups_enabled', s.topups_enabled, 'spent_micropence', coalesce((select -sum(amount_micropence) from public.credit_ledger where user_id = me and kind = 'usage'), 0), 'status', m.status, 'role', m.role,
+    'lines', coalesce((select jsonb_agg(x) from (select created_at as at, operation, coalesce(model, '') as model, status, case when source = 'free' and status = 'settled' then units else 0 end as units, case when source = 'credit' then cost_micropence else 0 end as cost_micropence from public.usage_ledger where user_id = me order by created_at desc limit 40) x), '[]'::jsonb));
 end $$;
 
 -- ===== 20261224000300_admin_packs_and_security.sql =====
@@ -234,7 +252,7 @@ create or replace function public.admin_group() returns jsonb language plpgsql s
 begin
   if not private.is_admin(auth.uid()) then raise exception 'admins only' using errcode = '42501'; end if;
   return jsonb_build_object('settings', (select to_jsonb(s) - 'id' - 'last_remainder_seq' from public.app_settings s),
-    'members', (select coalesce(jsonb_agg(jsonb_build_object('user_id', m.user_id, 'email', u.email, 'role', m.role, 'status', m.status, 'joined_at', m.joined_at) order by m.seq), '[]'::jsonb) from public.members m join auth.users u on u.id = m.user_id));
+    'members', (select coalesce(jsonb_agg(jsonb_build_object('user_id', m.user_id, 'email', u.email, 'role', m.role, 'status', m.status, 'joined_at', m.joined_at, 'credit_micropence', coalesce(c.balance_micropence - c.held_micropence, 0)) order by m.seq), '[]'::jsonb) from public.members m join auth.users u on u.id = m.user_id left join public.credit_accounts c on c.user_id = m.user_id));
 end $$;
 create or replace function public.admin_set_member(p_user uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -250,7 +268,7 @@ end $$;
 create or replace function public.admin_set_ai(p_enabled boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_admin(auth.uid()) then raise exception 'admins only' using errcode = '42501'; end if;
-  update public.app_settings set ai_enabled = p_enabled; -- turning Gemini on needs database access as well, on purpose
+  update public.app_settings set ai_enabled = p_enabled;
 end $$;
 
 alter table public.app_settings enable row level security;
@@ -281,10 +299,10 @@ create policy own_progress on public.sync_records for select to authenticated us
 drop policy if exists shared_packs on public.resource_packs;
 create policy shared_packs on public.resource_packs for select to authenticated using (may_share and (select private.is_active(auth.uid())));
 
-revoke execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) from public, anon, authenticated;
+revoke execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.admin_add_credit(uuid, integer, text), public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) from public, anon, authenticated;
 revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function private.verified(uuid), private.is_active(uuid), private.is_admin(uuid) to authenticated, service_role;
-grant execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean) to authenticated;
+grant execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.admin_add_credit(uuid, integer, text) to authenticated;
 grant execute on function public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) to service_role;
 
 -- Private bucket for packs you have permission to share. Only .revpack files up to 200 MB.

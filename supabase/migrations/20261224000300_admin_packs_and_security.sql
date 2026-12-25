@@ -8,7 +8,7 @@ create or replace function public.admin_group() returns jsonb language plpgsql s
 begin
   if not private.is_admin(auth.uid()) then raise exception 'admins only' using errcode = '42501'; end if;
   return jsonb_build_object('settings', (select to_jsonb(s) - 'id' - 'last_remainder_seq' from public.app_settings s),
-    'members', (select coalesce(jsonb_agg(jsonb_build_object('user_id', m.user_id, 'email', u.email, 'role', m.role, 'status', m.status, 'joined_at', m.joined_at) order by m.seq), '[]'::jsonb) from public.members m join auth.users u on u.id = m.user_id));
+    'members', (select coalesce(jsonb_agg(jsonb_build_object('user_id', m.user_id, 'email', u.email, 'role', m.role, 'status', m.status, 'joined_at', m.joined_at, 'credit_micropence', coalesce(c.balance_micropence - c.held_micropence, 0)) order by m.seq), '[]'::jsonb) from public.members m join auth.users u on u.id = m.user_id left join public.credit_accounts c on c.user_id = m.user_id));
 end $$;
 create or replace function public.admin_set_member(p_user uuid, p_status text) returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -24,7 +24,7 @@ end $$;
 create or replace function public.admin_set_ai(p_enabled boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not private.is_admin(auth.uid()) then raise exception 'admins only' using errcode = '42501'; end if;
-  update public.app_settings set ai_enabled = p_enabled; -- turning Gemini on needs database access as well, on purpose
+  update public.app_settings set ai_enabled = p_enabled;
 end $$;
 
 alter table public.app_settings enable row level security;
@@ -55,10 +55,10 @@ create policy own_progress on public.sync_records for select to authenticated us
 drop policy if exists shared_packs on public.resource_packs;
 create policy shared_packs on public.resource_packs for select to authenticated using (may_share and (select private.is_active(auth.uid())));
 
-revoke execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) from public, anon, authenticated;
+revoke execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.admin_add_credit(uuid, integer, text), public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) from public, anon, authenticated;
 revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function private.verified(uuid), private.is_active(uuid), private.is_admin(uuid) to authenticated, service_role;
-grant execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean) to authenticated;
+grant execute on function public.push_records(jsonb), public.my_usage(), public.admin_group(), public.admin_set_member(uuid, text), public.admin_set_budget(integer), public.admin_set_ai(boolean), public.admin_add_credit(uuid, integer, text) to authenticated;
 grant execute on function public.reserve_request(uuid, text, text, boolean, timestamptz), public.settle_request(uuid, text, text, integer, integer, bigint, text), public.release_request(uuid, text), public.confirm_checkout(uuid, text, integer) to service_role;
 
 -- Private bucket for packs you have permission to share. Only .revpack files up to 200 MB.

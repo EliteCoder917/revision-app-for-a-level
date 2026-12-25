@@ -32,20 +32,26 @@ export async function openAiCompatible(ask: Ask, env: Env, f: typeof fetch = fet
   return { text, model: j.model ?? model, inputTokens: j.usage?.prompt_tokens ?? 0, outputTokens: j.usage?.completion_tokens ?? 0 };
 }
 
-/** Google Gemini over REST. Needs ALLOW_GEMINI=true here and allow_gemini in the database, because Google's terms are 18+ and require a paid plan in the UK. */
+/** Limits what one request can cost. With the longest prompt allowed, it stays below the credit held for a request. */
+export const MAX_OUTPUT = 8192;
+
+/** Google Gemini over REST. ALLOW_GEMINI=true here and allow_gemini in the database both have to be on, so either one switches it off. */
 export async function gemini(ask: Ask, env: Env, f: typeof fetch = fetch): Promise<Reply> {
   if (env("ALLOW_GEMINI") !== "true") throw new ProviderError("gemini_disabled", 403, "Gemini is switched off for this group.");
   const key = env("GEMINI_API_KEY"), model = env("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   if (!key) throw new ProviderError("not_configured", 503, "Set GEMINI_API_KEY.");
   const j = await send(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({
     systemInstruction: { parts: [{ text: ask.system }] }, contents: [{ role: "user", parts: [{ text: ask.prompt }] }],
-    generationConfig: { temperature: 0, responseMimeType: "application/json", ...(ask.schema ? { responseJsonSchema: ask.schema } : {}) },
+    generationConfig: { temperature: 0, maxOutputTokens: MAX_OUTPUT, thinkingConfig: { thinkingLevel: "low" }, responseMimeType: "application/json", ...(ask.schema ? { responseJsonSchema: ask.schema } : {}) },
   }) }, Number(env("AI_TIMEOUT_MS")) || 120000, f);
   const c = j?.candidates?.[0], text = (c?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? "").join("");
   if (!text || (c.finishReason && c.finishReason !== "STOP")) throw new ProviderError("bad_reply", 502, "Gemini didn't return a complete reply.");
   const u = j.usageMetadata ?? {};
   return { text, model: j.modelVersion ?? model, inputTokens: u.promptTokenCount ?? 0, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) };
 }
+
+/** Credit can only be spent when both prices are set, so paid use is always charged. */
+export const priced = (env: Env) => Number(env("AI_PRICE_INPUT")) > 0 && Number(env("AI_PRICE_OUTPUT")) > 0;
 
 /** Cost in micropence from prices you set, in pence per million tokens. Nothing is assumed when prices are missing. */
 export function cost(r: Reply, env: Env): number {

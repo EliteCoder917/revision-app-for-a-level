@@ -8,14 +8,14 @@ create table if not exists public.app_settings (
   reset_time time not null default '00:00',
   reset_zone text not null default 'Europe/London',
   ai_enabled boolean not null default false,
-  ai_provider text not null default 'openai_compatible' check (ai_provider in ('openai_compatible', 'gemini')),
-  -- Google's terms don't allow Gemini in apps likely to be used by under-18s, so this stays off for a student group.
-  allow_gemini boolean not null default false,
+  ai_provider text not null default 'gemini' check (ai_provider in ('openai_compatible', 'gemini')),
+  -- A second switch for Gemini. The server also needs ALLOW_GEMINI=true. Everyone using it must be 18 or over.
+  allow_gemini boolean not null default true,
   topups_enabled boolean not null default false,
   sandbox_payments boolean not null default false,
   requests_per_minute integer not null default 6 check (requests_per_minute between 1 and 600),
-  monthly_limit_micropence bigint not null default 0 check (monthly_limit_micropence >= 0), -- 0 means no paid spending
-  hold_micropence bigint not null default 5000000 check (hold_micropence > 0),
+  monthly_limit_micropence bigint not null default 0 check (monthly_limit_micropence >= 0), -- the most the owner will spend on everyone's free requests each month; 0 means no limit
+  hold_micropence bigint not null default 5000000 check (hold_micropence > 0), -- set aside from the payer's own credit while a request runs
   last_remainder_seq bigint not null default 0
 );
 insert into public.app_settings (id) values (true) on conflict do nothing;

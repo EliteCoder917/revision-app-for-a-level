@@ -11,6 +11,24 @@ About 15 minutes. The app works without this, so do it only when you want accoun
 
 Accounts and sync now work. The steps below are only for shared AI marking.
 
+## Shared AI marking with Gemini
+
+Your Gemini key stays on the server, so nobody needs their own. Everyone must be 18 or over. Google requires the paid plan when you share an app with other people in the UK.
+
+1. Copy `.env.example` to `.env`, fill in `GEMINI_API_KEY`, and check the two prices.
+2. Send the settings to your project and deploy the function:
+
+   ```powershell
+   npx supabase secrets set --env-file .env
+   npx supabase functions deploy ai-gateway
+   ```
+
+3. In the app, open **Account**, set the daily budget and turn on the shared AI. Each person then chooses **The group's AI service** in Settings.
+
+To switch Gemini off, set `ALLOW_GEMINI=false`, or run `update app_settings set allow_gemini = false;`. Either one is enough.
+
+If you only want AI marking for yourself, you don't need any of this. Paste your key into the app's Settings instead.
+
 ## Shared AI marking from your own PC
 
 The server never talks to a model directly on your network. It goes through a small gateway that checks a secret key.
@@ -41,10 +59,25 @@ Marking only works while your PC, the model and the tunnel are running. Otherwis
 
 The budget is split equally between approved members at midnight UK time. Any remainder rotates, so 500 requests between six people gives 84, 84, 83, 83, 83, 83 on day one and evens out over three days. Failed calls and repeats of the same request cost nothing.
 
+## Paid credit
+
+Credit belongs to the person who paid. If someone gives you £20, only they can spend it.
+
+1. Take the payment yourself, for example by bank transfer.
+2. In the app, open **Account > Add credit someone has paid for**. Choose the person and enter the amount and a reference. The same reference can't be used twice.
+3. They tick **Use my own credit when free requests run out**. Free requests are always used first.
+
+- Each request takes its actual cost from that person's balance, worked out from `AI_PRICE_INPUT` and `AI_PRICE_OUTPUT`. Credit can't be spent until both are set.
+- 5p is set aside while a request runs, so the last 5p of a balance can't be used. Failed requests cost nothing.
+- Other members can't see the balance. You can, so you can manage it.
+- To correct a mistake or record a refund, enter a negative amount.
+- `monthly_limit_micropence` in `app_settings` limits what *you* spend on free requests. It never stops someone using credit they paid for.
+
+Your Google bill is still one bill in your name. The app keeps track of whose money is whose.
+
 ## Things that are off on purpose
 
-- **Gemini** needs `ALLOW_GEMINI=true` and `GEMINI_API_KEY` as server secrets, plus `update app_settings set ai_provider = 'gemini', allow_gemini = true;` in the SQL editor. Google's terms don't allow this for a group with under-18s, so leave it off unless that changes. A key in a local `.env` file isn't used by the app or uploaded.
-- **Payments** are a sandbox only. No payment company is connected.
+- **Online payments** are a sandbox only. No payment company is connected. You can still record money you receive yourself: see **Paid credit**.
 
 ## Sharing packs with your group
 
