@@ -32,9 +32,13 @@ def picture(doc, boxes: list[tuple], pad: float = 5, gap: float = 30, zoom: floa
         page_of.append((n, a, b)); h += b - a + 4
     flush(); return out
 
-def make(app: dict, q: dict, doc, assets: dict, entries: dict, ms, flags: set[str]) -> dict | None:
+def make(app: dict, q: dict, doc, assets: dict, entries: dict, ms, flags: set[str], whole: bool = False) -> dict | None:
     """A version of the question whose wording is a picture. None when its place on the page isn't known."""
-    pics = picture(doc, q.get("boxes") or [])
+    boxes = q.get("boxes") or []
+    if whole and boxes: # also anything drawn between the first and last line that the reader didn't recognise
+        ns = sorted({b[0] for b in boxes}); more = [b for n in ns for b in with_drawings(doc, [x for x in boxes if x[0] == n], (n, min(x[2] for x in boxes if x[0] == n) - 2), (n, max(x[4] for x in boxes if x[0] == n) + 2))]
+        boxes = boxes + [b for b in more if b[4] - b[2] > 16 and b[3] - b[1] > 30]
+    pics = picture(doc, boxes)
     if not pics or not q["total"]: return None
     qid = app["id"]; plain = " ".join(q.get("plain") or [])[:3500]; out = {k: v for k, v in app.items() if k not in ("stimulus", "parts")}; out["asPrinted"] = True; out["stimulus"] = []
     for i, b in enumerate(pics): name = f"{qid}-printed{i or ''}.png"; assets[name] = b; out["stimulus"].append({"type": "figure", "asset": name, "alt": ("Question as printed: " + plain if i == 0 and plain else "Question as printed")})

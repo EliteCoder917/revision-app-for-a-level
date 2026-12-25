@@ -20,6 +20,7 @@ public sealed class Box
 public sealed class MathLayout(Brush ink, Brush faint, double dpi)
 {
     static readonly Typeface Up = new(new FontFamily("Cambria Math, Cambria"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    static readonly Typeface Bd = new(new FontFamily("Cambria"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
     static readonly Typeface It = new(new FontFamily("Cambria"), FontStyles.Italic, FontWeights.Normal, FontStretches.Normal);
     public static readonly Typeface Prose = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     static readonly HashSet<string> Rel = ["=", "<", ">", "≤", "≥", "≠", "≈", "→", "⇒", "∝", "∴", "∈"], Bin = ["+", "−", "×", "÷", "±", "·"];
@@ -84,7 +85,7 @@ public sealed class MathLayout(Brush ink, Brush faint, double dpi)
         var t = s.Text; if (t == " ") return new Box { W = size * 0.28, Asc = size * 0.76, Desc = size * 0.22 };
         if (s.IsFunction) { bool script = i + 1 < r.Items.Count && (r.Items[i + 1] is Script or Sym { Text: "(" }); return Glyph(t, size, Up, i > 0 ? size * 0.12 : 0, script ? 0 : size * 0.14); }
         bool rel = Rel.Contains(t), bin = Bin.Contains(t); if (bin && t is "−" or "+" or "±") bin = i > 0 && !(r.Items[i - 1] is Sym p && (Rel.Contains(p.Text) || Bin.Contains(p.Text) || p.Text is "(" or ","));
-        double pad = rel ? size * 0.26 : bin ? size * 0.2 : 0; return Glyph(t, size, t.Length == 1 && (char.IsAsciiLetter(t[0]) || t[0] is >= 'α' and <= 'ω') ? It : Up, pad, t == "," ? size * 0.16 : pad);
+        double pad = rel ? size * 0.26 : bin ? size * 0.2 : 0; return Glyph(t, size, t.Length == 1 && (char.IsAsciiLetter(t[0]) || t[0] is >= 'α' and <= 'ω') ? _bold ? Bd : It : Up, pad, t == "," ? size * 0.16 : pad);
     }
     Box Frac(Fraction f, double size, double small, double axis)
     {
@@ -127,8 +128,10 @@ public sealed class MathLayout(Brush ink, Brush faint, double dpi)
         double s = size * 0.9; Box Mk(bool top) { var l = new Box { Asc = s * 0.76, Desc = s * 0.22 }; var g = Glyph("d", s, It); l.Add(g, 0); double x = g.W; if (!top) { var v = Row(d.Var, s, slot: true); l.Add(v, x); x += v.W; } if (d.Order != null) { if (top) { var k = Row(d.Order, small * 0.95, slot: true); l.Add(k, x + 1, -s * 0.42); } else { var k = Row(d.Order, small * 0.95, slot: true); k.Row = null; l.Add(k, x + 1, -s * 0.42); } } return l; }
         var a = Mk(true); var b = Mk(false); double w = Math.Max(a.W, b.W) + size * 0.2, gap = size * 0.12; var o = new Box(); o.Add(a, (w - a.W) / 2, -axis - gap - a.Desc); o.Add(b, (w - b.W) / 2, -axis + gap + b.Asc); var body = Row(d.Body, size, slot: true); o.Add(body, w + size * 0.12); o.W += size * 0.06; o.Draw = (dc, p) => dc.DrawLine(Line(size), new Point(p.X, p.Y - axis), new Point(p.X + w, p.Y - axis)); return o;
     }
+    bool _bold; // inside bold(…), used for vectors
     Box AccentBox(Accent a, double size)
     {
+        if (a.Kind == "bold") { bool was = _bold; _bold = true; try { return Row(a.Body, size, slot: true); } finally { _bold = was; } }
         var b = Row(a.Body, size, slot: true); var o = new Box(); o.Add(b, 1); o.W = b.W + 2; double y = b.Asc + size * 0.06; o.Asc = y + size * 0.16;
         o.Draw = (dc, p) => { var pen = Line(size); double l = p.X + 1, r = p.X + o.W - 1, t = p.Y - y, m = (l + r) / 2, h = size * 0.1; switch (a.Kind) { case "bar": dc.DrawLine(pen, new(l, t), new(r, t)); break; case "vec": dc.DrawLine(pen, new(l, t), new(r, t)); dc.DrawLine(pen, new(r - h, t - h * 0.8), new(r, t)); dc.DrawLine(pen, new(r - h, t + h * 0.8), new(r, t)); break; case "hat": dc.DrawLine(pen, new(m - h * 1.4, t), new(m, t - h * 1.2)); dc.DrawLine(pen, new(m, t - h * 1.2), new(m + h * 1.4, t)); break; default: dc.DrawEllipse(ink, null, new(m, t - h * 0.4), size * 0.05, size * 0.05); break; } }; return o;
     }

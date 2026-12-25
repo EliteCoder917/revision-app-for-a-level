@@ -11,7 +11,7 @@ public static class LinearParser
     };
     public static readonly HashSet<string> Functions =
         ["sin", "cos", "tan", "sec", "csc", "cosec", "cot", "ln", "log", "exp", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh"];
-    public static readonly string[] Templates = ["sqrt", "root", "abs", "binom", "int", "sum", "prod", "lim", "diffn", "diff", "vec", "hat", "bar", "dot"];
+    public static readonly string[] Templates = ["sqrt", "root", "abs", "binom", "int", "sum", "prod", "lim", "diffn", "diff", "vec", "hat", "bar", "dot", "bold"];
 
     public static AnswerDocument ParseDocument(string text, bool maths)
     {
@@ -79,6 +79,8 @@ public static class LinearParser
     {
         var w = s[i..j];
         if (j < s.Length && s[j] == '(' && Templates.Contains(w)) { int k = j + 1; var a = Args(s, ref k); if (Build(w, a) is { } n) { i = k; r.Add(n); return true; } }
+        if (j < s.Length && s[j] == '(' && Templates.Where(t => w.Length > t.Length && w.EndsWith(t, StringComparison.Ordinal)).MaxBy(t => t.Length) is { } last) // a letter written straight before a structure, as in Asqrt(x)
+        { while (i < j - last.Length) r.Add(new Sym(s[i++].ToString())); return Word(s, ref i, j, r); }
         if (Tokens.TryGetValue(w, out var g)) { r.Add(new Sym(g)); i = j; return true; }
         if (Functions.Contains(w)) { r.Add(new Sym(w)); i = j; return true; }
         return false;
@@ -118,7 +120,7 @@ public static class LinearParser
         ("lim", 2) => new BigOp("lim", a[0], null, a[1]),
         ("diff", 2) => new Derivative(null, a[0], a[1]),
         ("diffn", 3) => new Derivative(a[0], a[1], a[2]),
-        ("vec" or "hat" or "bar" or "dot", 1) => new Accent(w, a[0]),
+        ("vec" or "hat" or "bar" or "dot" or "bold", 1) => new Accent(w, a[0]),
         _ => null
     };
 

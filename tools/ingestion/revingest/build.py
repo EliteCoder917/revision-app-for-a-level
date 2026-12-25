@@ -116,6 +116,8 @@ def to_app(q: dict, qid: str, course: dict, topics, entries, sfor, source: str, 
     if not tp: q["flags"].add("no topic")
     return {"id": qid, "version": 1, "number": q["number"], "topics": tp, "difficulty": min(5, max(1, round(1 + 3 * pos + (q["total"] >= 6)))), "stimulus": stim, "parts": parts, "provenance": "pastPaper", "source": source, "reviewed": False}
 
+TYPED = {"edexcel-maths", "edexcel-physics"} # courses where every question is typed out from its page, not only the ones the reader was unsure about
+
 def build_paper(args) -> dict:
     key, paper, code, minutes, qp, ms = args; course = COURSES[key]; t0 = time.time()
     from . import aqa, edexcel, ocr, printed
@@ -147,7 +149,7 @@ def build_paper(args) -> dict:
                 app["topics"] = classify(" ".join(q["plain"]), topics)
                 if app["topics"]: q["flags"].discard("no topic")
             rec["questions"].append({"q": app, "flags": sorted(q["flags"]), "page": q.get("page", 1), "total": q["total"], "missing": q.get("missing", {}), "plain": q.get("plain") or [], "state": "auto" if not (q["flags"] - WARN_ONLY) else "review"})
-            if rec["questions"][-1]["state"] == "review": rec["questions"][-1]["printed"] = printed.make(app, q, doc, assets, entries, msdoc, q["flags"])
+            if rec["questions"][-1]["state"] == "review" or key in TYPED: rec["questions"][-1]["printed"] = printed.make(app, q, doc, assets, entries, msdoc, q["flags"], whole=key in TYPED and not (WORK / key / "ai" / f"{app['id']}.json").exists())
         nums = [int(q["number"]) for q in qs]; rec["gaps"] = [n for n in range(1, max(nums, default=0) + 1) if n not in nums]; rec["total"] = sum(q["total"] for q in qs); rec["status"] = "ok" if qs else "empty"
         d = WORK / key; (d / "img").mkdir(parents=True, exist_ok=True); used = {b["asset"] for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for b in blocks(v)} | {p["response"].get("background") for r in rec["questions"] for v in (r["q"], r.get("printed")) if v for p in question_leaves(v)}
         for n, b in assets.items():

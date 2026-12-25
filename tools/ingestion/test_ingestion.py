@@ -165,3 +165,23 @@ def test_transcribed_questions_must_agree_with_the_paper():
         with pt.raises(ValueError): convert(r, base, total, plain, [], False)
     bad(lambda r: r["parts"].pop()); bad(lambda r: None, 4); bad(lambda r: r["parts"][0].update(marks=3)); bad(lambda r: r.update(unreadable=True))
     bad(lambda r: r["intro"][0].update(text="A stone is thrown upwards quickly from the ground through 45 metres.")); bad(lambda r: r["parts"][0]["intro"][0].update(text="Find the time taken $\\mystery{x}$.")); bad(lambda r: r["intro"][0].update(text="A stone falls freely."))
+
+def test_typed_maths_becomes_app_text():
+    from revingest.latex import rich
+    assert rich(r"$\mathbf{v} = 6t\mathbf{i} - 5t^{\frac{3}{2}}\mathbf{j}$").count("bold(") == 3
+    assert rich("- a mean of $3$\n- a \\textbf{rough} plane") == "• a mean of 3\n• a **rough** plane"
+    assert '"\u2003"' in rich(r"$y = \ln x \quad x > 0$") # the condition stays apart from the formula
+    assert rich(r"$n = 31 \quad \sum r = 174.9$").count("∑") == 1
+
+def test_shared_marks_and_pseudocode_indents():
+    from revingest.transcribe import indent, settle
+    part = lambda l, m, t: {"label": l, "marks": m, "answer": "working", "intro": [{"kind": "text", "text": t}]}
+    ps = settle({"intro": [], "parts": [part("(a)", 1, "State one."), part("(b)(i)", 3, "find $P(X = 4)$"), part("(b)(ii)", 3, "find $P(X > 7)$")]}, {"number": "1", "parts": []}, 4)["parts"]
+    assert [(p["label"], p["marks"]) for p in ps] == [("(a)", 1), ("(b)(i) and (ii)", 3)]
+    assert indent("01 for i = 0 to 4\n02 if x == i then\n03 return i\n04 endif\n05 next i").split("\n")[2] == "03     return i"
+
+def test_typed_scheme_must_match_the_page():
+    from revingest.schemes import check, scheme
+    part = {"marks": 2, "response": {"type": "working"}, "scheme": {}}; e = {"points": [{"code": "M1", "text": "$\\tan x = 3\\sqrt{3}$", "marks": 1}, {"code": "A1", "text": "$x = 79.1^\\circ$", "marks": 1}], "notes": ""}
+    assert check(e, part, "tan x = 3 3 x = 79.1") is None and [c["kind"] for c in scheme(e, part)["criteria"]] == ["M", "A"]
+    e["points"][1]["text"] = "$x = 97.1^\\circ, y = 55.2, z = 40.8$"; assert "numbers" in check(e, part, "tan x = 3 3 x = 79.1")

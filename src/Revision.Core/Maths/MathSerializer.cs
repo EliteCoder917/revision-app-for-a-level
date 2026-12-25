@@ -132,7 +132,7 @@ public static class MathSerializer
         Fence f => f.Kind == "binom" ? $"\\binom{{{ToLatex(f.Body)}}}{{{ToLatex(f.Second!)}}}" : $"\\left|{ToLatex(f.Body)}\\right|",
         BigOp b => $"\\{b.Kind}" + (b.Lower != null ? $"_{{{ToLatex(b.Lower)}}}" : "") + (b.Upper != null ? $"^{{{ToLatex(b.Upper)}}}" : "") + $" {ToLatex(b.Body)}" + (b.Var != null ? $"\\,d{ToLatex(b.Var)}" : ""),
         Derivative d => d.Order == null ? $"\\frac{{d}}{{d{ToLatex(d.Var)}}}{{{ToLatex(d.Body)}}}" : $"\\frac{{d^{{{ToLatex(d.Order)}}}}}{{d{ToLatex(d.Var)}^{{{ToLatex(d.Order)}}}}}{{{ToLatex(d.Body)}}}",
-        Accent a => (a.Kind == "bar" ? "\\overline" : "\\" + a.Kind) + $"{{{ToLatex(a.Body)}}}",
+        Accent a => (a.Kind switch { "bar" => "\\overline", "bold" => "\\mathbf", _ => "\\" + a.Kind }) + $"{{{ToLatex(a.Body)}}}",
         InlineMath m => "$" + ToLatex(m.Body) + "$",
         _ => ""
     };

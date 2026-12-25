@@ -283,6 +283,7 @@ def rich(line: Line, skip: int = 0) -> str:
     """The line as app text: plain words, with $maths$ where symbols need typesetting. `skip` drops leading characters."""
     toks = [t for t in line.toks]; top = max((t.size for t in toks if not t.maths), default=12); main = [t for t in toks if t.size >= top * 0.82 and not t.maths] or toks; size = max(t.size for t in main); base = main[0].base
     parts: list[list] = [] # kind, text: w words, o operator or number, m maths
+    mixed = any(not t.bold and re.search(r"[A-Za-z]{3}", t.text) for t in toks) or not any(re.search(r"[A-Za-z]{3}", t.text) for t in toks) # not a line that is all in bold
     prev = None
     for t in toks:
         s = t.text
@@ -305,6 +306,10 @@ def rich(line: Line, skip: int = 0) -> str:
                 if before and before[0] != "m" and before[1].strip(): # take the last symbol as the base
                     b = before[1].rstrip(); k = b[-1]; before[1] = b[:-1]; parts.append(["m", k])
                 parts.append(["m", f"{'^' if shift == 'u' else '_'}({v})"])
+        elif t.bold and mixed and re.fullmatch(r"\s*[a-ik-npqrsuvwj]\s*", s): # a vector, such as i or v
+            if s != s.lstrip(): parts.append(["o", " "])
+            parts.append(["m", f"bold({s.strip()})"])
+            if s != s.rstrip(): parts.append(["o", " "])
         elif t.italic and re.fullmatch(r"\s*[A-Za-zα-ωΑ-Ω]{1,2}\s*", s) and (parts and re.search(r"[\d=+\-−×/(^)]\s*$", parts[-1][1]) or s.strip() not in ("or", "in", "is", "of", "to", "a.", "as", "at", "an", "if", "it", "on", "by", "be", "no", "so", "do", "we")):
             lead, tail = s[:len(s) - len(s.lstrip())], s[len(s.rstrip()):]
             if lead: parts.append(["o", " "])

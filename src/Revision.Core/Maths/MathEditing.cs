@@ -241,7 +241,7 @@ public sealed class MathEditorModel
         Func<MathRow, MathNode>? make = name switch
         {
             "frac" => r => new Fraction(r), "sqrt" => r => new Root(r), "root" or "nroot" => r => new Root(r, E()), "abs" => r => new Fence("abs", r),
-            "vec" or "hat" or "bar" or "dot" => r => new Accent(name, r), "binom" => r => new Fence("binom", r, E()),
+            "vec" or "hat" or "bar" or "dot" or "bold" => r => new Accent(name, r), "binom" => r => new Fence("binom", r, E()),
             "int" => r => new BigOp("int", E(), E(), r), "intind" => r => new BigOp("int", null, null, r),
             "sum" or "prod" => r => new BigOp(name, E(), E(), r), "lim" => r => new BigOp("lim", E(), null, r),
             "diff" => r => new Derivative(null, null, r), "diffn" => r => new Derivative(E(), null, r), _ => null

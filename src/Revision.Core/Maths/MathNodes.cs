@@ -116,7 +116,7 @@ public sealed class Derivative : MathNode
 
 public sealed class Accent : MathNode
 {
-    public string Kind { get; } // vec, hat, bar, dot
+    public string Kind { get; } // vec, hat, bar, dot, bold
     public MathRow Body { get; }
     public Accent(string kind, MathRow? body = null) { Kind = kind; Body = Own(body); }
     public override IReadOnlyList<MathRow> Slots => [Body];

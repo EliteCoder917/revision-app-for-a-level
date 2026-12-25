@@ -29,7 +29,7 @@ public class MathsTests
     [Fact]
     public void Every_structure_survives_save_and_linear_round_trip()
     {
-        foreach (var s in new[] { "((x^(2)+1)/(sqrt(x)))", "int(0,1,x^(2),x)+int(cos(x),x)", "root(3,x)+abs(x−1)", "binom(n,r)p^(r)", "sum(r=1,n,r^(2))", "lim(h→0,((f(x+h)−f(x))/(h)))", "diffn(2,x,y)", "vec(a)+hat(n)", "log_(2)(8)", "x_(1)^(2)", "2πsin(2θ)" })
+        foreach (var s in new[] { "((x^(2)+1)/(sqrt(x)))", "int(0,1,x^(2),x)+int(cos(x),x)", "root(3,x)+abs(x−1)", "binom(n,r)p^(r)", "sum(r=1,n,r^(2))", "lim(h→0,((f(x+h)−f(x))/(h)))", "diffn(2,x,y)", "vec(a)+hat(n)", "log_(2)(8)", "x_(1)^(2)", "2πsin(2θ)", "2bold(i)−a bold(j)" })
         { var d = LinearParser.ParseDocument(s, true); var j = MathSerializer.ToJson(d); Assert.Equal(j, MathSerializer.ToJson(MathSerializer.FromJson(j))); Assert.Equal(s, MathSerializer.ToLinear(d)); Assert.Equal(j, MathSerializer.ToJson(LinearParser.ParseDocument(MathSerializer.ToLinear(d), true))); }
     }
     [Fact]
@@ -44,6 +44,8 @@ public class MathsTests
         var e = Ed("a=1"); e.NewLine(); e.Type("b=2"); e.SelectAll(); var c = e.CopySelection()!; e.Backspace(); Assert.Equal("", e.ToLinear()); e.Paste(c); Assert.Equal("a=1\nb=2", e.ToLinear()); e.Home(); e.Backspace(); Assert.Equal("a=1b=2", e.ToLinear());
         e = Ed("x+1"); e.Home(); e.End(true); e.Insert("sqrt"); Assert.Equal("sqrt(x+1)", e.ToLinear()); e.SelectAll(); e.TypeChar('/'); Assert.StartsWith("((sqrt(x+1))/(", e.ToLinear());
     }
+    [Theory, InlineData("Asqrt(x)", "A sqrt(x)"), InlineData("2xsqrt(x+2)", "2x sqrt(x+2)"), InlineData("abint(0,1,x,x)", "ab int(0,1,x,x)"), InlineData("tbold(i)", "t bold(i)"), InlineData("sqrt(x)", "sqrt(x)")]
+    public void A_letter_before_a_structure_stays_a_letter(string s, string read) => Assert.Equal(read, MathSerializer.ToLinear(LinearParser.ParseDocument(s, true)));
     [Fact] public void Incomplete_expression_survives_reload() { var e = Ed("x^"); var d = MathSerializer.FromJson(e.ToJson()); Assert.Equal("x^()", MathSerializer.ToLinear(d)); }
     [Fact] public void Backspace_steps_into_structures_before_deleting() { var e = Ed("1/2"); e.Right(); e.Backspace(); Assert.Equal("((1)/(2))", e.ToLinear()); e.Backspace(); e.Backspace(); Assert.Equal("1", e.ToLinear()); }
     [Fact] public void Random_typing_never_breaks_the_model()
