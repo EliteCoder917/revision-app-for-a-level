@@ -5,7 +5,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest><ApplicationIcon>Assets\app.ico</ApplicationIcon><Platforms>AnyCPU</Platforms>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.*" /><PackageReference Include="Velopack" Version="0.0.*" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.*" /><PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="..\Revision.Services\Revision.Services.csproj" />
     <Resource Include="Assets\app.ico" />
     <Content Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />

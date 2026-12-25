@@ -58,7 +58,10 @@ public sealed class Services : IDisposable
     public Profile? Profile { get; set; }
     public Services(AppConfig c, string dir, ICredentialStore? creds = null, HttpClient? http = null)
     { Config = c; DataDir = dir; if (http != null) Http = http; Store = new Store(new Database(Path.Combine(dir, "revise.db"))); Cloud = new CloudClient(Http, c, creds ?? new WindowsCredentials("Revise")); _gate = new GatewayProvider(Http, c, Cloud.Token); Marking = new MarkingService(Store, Provider); Updates = new Updater(c); }
-    public void Start() { InstallBundled(); Marking.Start(); }
+    public void Start() { Install([Path.Combine(AppContext.BaseDirectory, "packs")]); Marking.Start(); Task.Run(() => { try { if (Install(Library()).Any(l => l.Contains("added"))) PacksChanged?.Invoke(); } catch (ObjectDisposedException) { } }); }
+    /// <summary>Raised when packs from a watched folder finish installing in the background.</summary>
+    public event Action? PacksChanged;
+    List<string> Library() { var d = new List<string>(Config.LibraryFolders); if (Store.Setting("app", "library") is { Length: > 0 } l) d.AddRange(l.Split('|')); return d; }
 
     /// <summary>The provider chosen in Settings: off, a model on this PC, or the group's server.</summary>
     public IAiProvider? Provider() => (Store.Setting("app", "ai-mode") ?? "off") switch
@@ -68,10 +71,11 @@ public sealed class Services : IDisposable
     };
     public bool SpendCredit { set => _gate.SpendCredit = value; }
 
-    public List<string> InstallBundled()
-    { // sample packs next to the app, plus any library folders the student or config lists
-        var log = new List<string>(); var dirs = new List<string> { Path.Combine(AppContext.BaseDirectory, "packs") }; dirs.AddRange(Config.LibraryFolders); if (Store.Setting("app", "library") is { Length: > 0 } l) dirs.AddRange(l.Split('|'));
-        foreach (var f in dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.revpack")).Order()) try { if (Install(f) is { } r) log.Add($"{r.Title}: {r.Added} added, {r.Updated} updated"); } catch (Exception e) when (e is PackException or IOException) { log.Add($"{Path.GetFileName(f)}: {e.Message}"); }
+    /// <summary>Checks the sample packs and every watched folder.</summary>
+    public List<string> InstallBundled() => Install([Path.Combine(AppContext.BaseDirectory, "packs"), .. Library()]);
+    List<string> Install(List<string> dirs)
+    {
+        var log = new List<string>(); foreach (var f in dirs.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.revpack")).Order()) try { if (Install(f) is { } r) log.Add($"{r.Title}: {r.Added} added, {r.Updated} updated"); } catch (Exception e) when (e is PackException or IOException) { log.Add($"{Path.GetFileName(f)}: {e.Message}"); }
         return log;
     }
     /// <summary>Installs a pack if it's new or changed. Returns null when it's already up to date.</summary>

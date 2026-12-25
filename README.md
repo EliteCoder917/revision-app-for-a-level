@@ -1,0 +1,58 @@
+# Revise
+
+A native Windows app for A level revision. Students work through papers and topic questions, type properly typeset maths, get marks after each question and see what to practise next. It works fully offline. An optional Supabase project adds accounts, sync and a shared AI allowance.
+
+This repository has **no exam papers in it**. It ships with original sample questions only. Papers you import stay on your own PC.
+
+## Use the app
+
+Run `ReviseALevel-win-Setup.exe`, or unzip `ReviseALevel-win-Portable.zip` and open `Revise.exe`. Nothing else needs installing. Choose **Continue offline** to start straight away.
+
+Windows may warn that the publisher is unknown, because the installer isn't signed yet. See [docs/releasing.md](docs/releasing.md).
+
+## What's here
+
+| Folder | Contents |
+| --- | --- |
+| `src/Revision.Core` | Maths engine, question format, marking rules, grades, analytics, recommendations |
+| `src/Revision.Data` | SQLite storage, migrations, backups, sync queue |
+| `src/Revision.Services` | Marking queue, AI providers, accounts, Windows credential storage |
+| `src/Revision.App` | The WPF app |
+| `supabase` | Database setup, server functions, email templates, tests |
+| `tools/ingestion` | Imports PDFs you have the right to use, with a review tool |
+| `tools/model-gateway` | Secure front door for an AI model on your own PC |
+| `packs` | Original sample packs |
+
+## Build it
+
+You need the .NET 10 SDK. Python 3.12 is only for the import tool, and Node 24 only for the backend tests.
+
+```powershell
+dotnet test tests/Revision.Tests
+dotnet test tests/Revision.UiTests
+./build/pack.ps1 -Version 0.1.0
+```
+
+- The app: `artifacts/publish/Revise.exe`
+- Installer, portable zip and update files: `artifacts/release/`
+
+`artifacts/screens` has screenshots taken by the UI tests.
+
+## Set up accounts and sync
+
+Follow [docs/supabase.md](docs/supabase.md). In short: paste `supabase/setup.sql` into the SQL editor, then put your project URL and publishable key in `appsettings.json`.
+
+## Import papers
+
+See [docs/importing.md](docs/importing.md). Imported packs are saved in `local-packs`, which Git ignores.
+
+## Marking and AI
+
+- **Always on:** multiple choice, numbers, exact answers and maths expressions are marked by fixed rules on your PC.
+- **Self-marking:** tick off the mark scheme's points. This needs no AI at all.
+- **AI, optional:** a model on your PC, or your group's server. Totals and grades are always worked out in code, never by AI.
+- **Gemini is off.** Google's [terms](https://ai.google.dev/gemini-api/terms) require users to be 18 or over, don't allow it in apps likely to be used by under-18s, and require a paid plan for UK users. The integration is built but has only been tested with stand-in replies, and both the server and the database refuse to use it until an eligible owner turns it on.
+
+## More
+
+[Verification report](docs/verification.md) · [Pack format](docs/pack-format.md) · [Releasing](docs/releasing.md) · [Dependencies and licences](docs/dependencies.md)

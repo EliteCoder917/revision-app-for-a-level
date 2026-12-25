@@ -1,0 +1,18 @@
+project_id = "revise"
+[functions.ai-gateway]
+verify_jwt = true
+[functions.checkout]
+verify_jwt = true
+[functions.payment-webhook]
+verify_jwt = false
+[auth.email]
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+max_frequency = "60s"
+[auth.email.template.confirmation]
+subject = "Your Revise code"
+content_path = "./supabase/templates/confirmation.html"
+[auth.email.template.recovery]
+subject = "Reset your Revise password"
+content_path = "./supabase/templates/recovery.html"

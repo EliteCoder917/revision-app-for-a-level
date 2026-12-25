@@ -1,0 +1,343 @@
+{
+ "course": "chemistry",
+ "note": "Topic names are short labels. Descriptions and keywords are original.",
+ "topics": [
+  {
+   "id": "ch-1",
+   "name": "Atoms, bonding and the periodic table",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-1.1",
+   "name": "Atomic structure",
+   "level": "subtopic",
+   "parent": "ch-1",
+   "keywords": [
+    "isotope",
+    "mass spectr",
+    "electron configuration",
+    "ionisation energy",
+    "first ionisation",
+    "orbital",
+    "relative atomic mass",
+    "subatomic",
+    "time of flight"
+   ]
+  },
+  {
+   "id": "ch-1.2",
+   "name": "Bonding and structure",
+   "level": "subtopic",
+   "parent": "ch-1",
+   "keywords": [
+    "covalent",
+    "ionic bond",
+    "electronegativ",
+    "hydrogen bond",
+    "london forces",
+    "van der waals",
+    "shape of",
+    "bond angle",
+    "lattice",
+    "polar",
+    "metallic bond",
+    "intermolecular"
+   ]
+  },
+  {
+   "id": "ch-1.3",
+   "name": "Periodicity and groups",
+   "level": "subtopic",
+   "parent": "ch-1",
+   "keywords": [
+    "group 2",
+    "group 7",
+    "halogen",
+    "halide",
+    "period 3",
+    "barium",
+    "chlorine",
+    "bromide",
+    "iodide",
+    "magnesium",
+    "thermal stability",
+    "flame"
+   ]
+  },
+  {
+   "id": "ch-2",
+   "name": "Amounts and redox",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-2.1",
+   "name": "Moles, formulae and titrations",
+   "level": "subtopic",
+   "parent": "ch-2",
+   "keywords": [
+    "mole",
+    "titration",
+    "empirical formula",
+    "molar mass",
+    "concentration of",
+    "percentage yield",
+    "atom economy",
+    "ideal gas",
+    "moldm",
+    "volumetric"
+   ]
+  },
+  {
+   "id": "ch-2.2",
+   "name": "Oxidation and reduction",
+   "level": "subtopic",
+   "parent": "ch-2",
+   "keywords": [
+    "oxidation number",
+    "oxidation state",
+    "redox",
+    "oxidis",
+    "reduc",
+    "half-equation",
+    "disproportionation"
+   ]
+  },
+  {
+   "id": "ch-3",
+   "name": "Energetics",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-3.1",
+   "name": "Enthalpy changes",
+   "level": "subtopic",
+   "parent": "ch-3",
+   "keywords": [
+    "enthalpy",
+    "hess",
+    "bond energ",
+    "bond enthalp",
+    "calorimet",
+    "exothermic",
+    "endothermic",
+    "combustion of"
+   ]
+  },
+  {
+   "id": "ch-3.2",
+   "name": "Lattice energy, entropy and Gibbs",
+   "level": "subtopic",
+   "parent": "ch-3",
+   "keywords": [
+    "born-haber",
+    "born–haber",
+    "entropy",
+    "gibbs",
+    "free energy",
+    "lattice energy",
+    "lattice enthalpy",
+    "hydration"
+   ]
+  },
+  {
+   "id": "ch-4",
+   "name": "Rates and equilibria",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-4.1",
+   "name": "Kinetics",
+   "level": "subtopic",
+   "parent": "ch-4",
+   "keywords": [
+    "rate equation",
+    "rate of reaction",
+    "activation energy",
+    "catalyst",
+    "order with respect",
+    "rate constant",
+    "arrhenius",
+    "maxwell",
+    "half-life",
+    "rate-determining"
+   ]
+  },
+  {
+   "id": "ch-4.2",
+   "name": "Equilibrium",
+   "level": "subtopic",
+   "parent": "ch-4",
+   "keywords": [
+    "equilibrium",
+    "le chatelier",
+    "kc",
+    "kp",
+    "partial pressure"
+   ]
+  },
+  {
+   "id": "ch-4.3",
+   "name": "Acids, bases and buffers",
+   "level": "subtopic",
+   "parent": "ch-4",
+   "keywords": [
+    "ph ",
+    "buffer",
+    "weak acid",
+    "strong acid",
+    "ka ",
+    "pka",
+    "kw",
+    "indicator",
+    "dissociation constant",
+    "neutralis"
+   ]
+  },
+  {
+   "id": "ch-5",
+   "name": "Electrochemistry and transition metals",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-5.1",
+   "name": "Electrode potentials",
+   "level": "subtopic",
+   "parent": "ch-5",
+   "keywords": [
+    "electrode potential",
+    "electrochemical",
+    "emf",
+    "e.m.f.",
+    "standard hydrogen",
+    "fuel cell",
+    "salt bridge"
+   ]
+  },
+  {
+   "id": "ch-5.2",
+   "name": "Transition metals",
+   "level": "subtopic",
+   "parent": "ch-5",
+   "keywords": [
+    "transition metal",
+    "ligand",
+    "complex ion",
+    "coordination number",
+    "copper(ii)",
+    "iron(iii)",
+    "cobalt",
+    "chromium",
+    "vanadium",
+    "d-orbital",
+    "octahedral",
+    "haemoglobin",
+    "edta"
+   ]
+  },
+  {
+   "id": "ch-6",
+   "name": "Organic chemistry",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ch-6.1",
+   "name": "Alkanes, alkenes and isomers",
+   "level": "subtopic",
+   "parent": "ch-6",
+   "keywords": [
+    "alkane",
+    "alkene",
+    "isomer",
+    "cracking",
+    "free radical",
+    "electrophilic addition",
+    "polymer",
+    "e-z",
+    "curly arrow",
+    "homologous"
+   ]
+  },
+  {
+   "id": "ch-6.2",
+   "name": "Halogenoalkanes and alcohols",
+   "level": "subtopic",
+   "parent": "ch-6",
+   "keywords": [
+    "halogenoalkane",
+    "haloalkane",
+    "alcohol",
+    "nucleophil",
+    "elimination",
+    "hydroxide ions",
+    "dehydration"
+   ]
+  },
+  {
+   "id": "ch-6.3",
+   "name": "Carbonyls, acids and derivatives",
+   "level": "subtopic",
+   "parent": "ch-6",
+   "keywords": [
+    "aldehyde",
+    "ketone",
+    "carboxylic",
+    "ester",
+    "acyl",
+    "fehling",
+    "tollens",
+    "brady",
+    "optical",
+    "racemic",
+    "hydroxynitrile",
+    "triglyceride",
+    "biodiesel"
+   ]
+  },
+  {
+   "id": "ch-6.4",
+   "name": "Arenes and nitrogen compounds",
+   "level": "subtopic",
+   "parent": "ch-6",
+   "keywords": [
+    "benzene",
+    "arene",
+    "aromatic",
+    "phenol",
+    "amine",
+    "amide",
+    "amino acid",
+    "nitrat",
+    "diazonium",
+    "friedel",
+    "dna",
+    "peptide"
+   ]
+  },
+  {
+   "id": "ch-6.5",
+   "name": "Synthesis and analysis",
+   "level": "subtopic",
+   "parent": "ch-6",
+   "keywords": [
+    "infrared",
+    "nmr",
+    "chromatograph",
+    "recrystallis",
+    "distillation",
+    "melting temperature",
+    "melting point",
+    "synthesis",
+    "reflux",
+    "chemical shift",
+    "separating funnel",
+    "retention"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+name: Build and release
+on:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: dotnet test tests/Revision.Tests --nologo --blame-hang-timeout 60s
+      - run: dotnet test tests/Revision.UiTests --nologo --blame-hang-timeout 120s
+      - run: npm install --no-audit --no-fund && npm test
+        working-directory: supabase/tests
+      - run: python -m pip install pytest pymupdf && python -m pytest -q tools
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Fetch the last release for delta updates
+        shell: pwsh
+        run: dotnet tool restore; dotnet vpk download github --repoUrl "https://github.com/${{ github.repository }}" --outputDir artifacts/release; exit 0
+      - name: Build and package
+        shell: pwsh
+        env: { SIGN_PARAMS: "${{ secrets.SIGN_PARAMS }}" }
+        run: ./build/pack.ps1 -Version "${{ github.ref_name }}".TrimStart("v") -SignParams "$env:SIGN_PARAMS"
+      - name: Upload a draft release
+        shell: pwsh
+        run: dotnet vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir artifacts/release --tag "${{ github.ref_name }}" --releaseName "Revise ${{ github.ref_name }}"

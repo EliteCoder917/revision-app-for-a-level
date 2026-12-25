@@ -1,0 +1,239 @@
+{
+ "course": "psychology",
+ "note": "Topic names are short labels. Descriptions and keywords are original.",
+ "topics": [
+  {
+   "id": "ps-1",
+   "name": "Social influence",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-1.1",
+   "name": "Conformity and obedience",
+   "level": "subtopic",
+   "parent": "ps-1",
+   "keywords": [
+    "conform",
+    "obedien",
+    "milgram",
+    "asch",
+    "zimbardo",
+    "minority influence",
+    "social change",
+    "authoritarian"
+   ]
+  },
+  {
+   "id": "ps-2",
+   "name": "Memory",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-2.1",
+   "name": "Memory models and forgetting",
+   "level": "subtopic",
+   "parent": "ps-2",
+   "keywords": [
+    "memory",
+    "recall",
+    "forgetting",
+    "eyewitness",
+    "cognitive interview",
+    "interference",
+    "retrieval",
+    "baddeley"
+   ]
+  },
+  {
+   "id": "ps-3",
+   "name": "Attachment",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-3.1",
+   "name": "Attachment and development",
+   "level": "subtopic",
+   "parent": "ps-3",
+   "keywords": [
+    "attachment",
+    "caregiver",
+    "infant",
+    "bowlby",
+    "strange situation",
+    "deprivation",
+    "privation",
+    "romanian"
+   ]
+  },
+  {
+   "id": "ps-4",
+   "name": "Psychopathology",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-4.1",
+   "name": "Phobias, depression and OCD",
+   "level": "subtopic",
+   "parent": "ps-4",
+   "keywords": [
+    "phobia",
+    "depress",
+    "ocd",
+    "obsessive",
+    "abnormality",
+    "cbt",
+    "flooding",
+    "systematic desensitisation"
+   ]
+  },
+  {
+   "id": "ps-5",
+   "name": "Approaches and biopsychology",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-5.1",
+   "name": "Approaches",
+   "level": "subtopic",
+   "parent": "ps-5",
+   "keywords": [
+    "behaviourist",
+    "social learning",
+    "cognitive approach",
+    "psychodynamic",
+    "humanistic",
+    "freud",
+    "bandura",
+    "maslow",
+    "wundt"
+   ]
+  },
+  {
+   "id": "ps-5.2",
+   "name": "Biopsychology",
+   "level": "subtopic",
+   "parent": "ps-5",
+   "keywords": [
+    "neuron",
+    "nervous system",
+    "localisation",
+    "plasticity",
+    "circadian",
+    "split-brain",
+    "endocrine",
+    "fmri",
+    "eeg",
+    "biological rhythm"
+   ]
+  },
+  {
+   "id": "ps-6",
+   "name": "Research methods",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-6.1",
+   "name": "Design, data and statistics",
+   "level": "subtopic",
+   "parent": "ps-6",
+   "keywords": [
+    "hypothesis",
+    "experiment",
+    "sampling",
+    "correlation",
+    "standard deviation",
+    "statistical test",
+    "sign test",
+    "significan",
+    "validity",
+    "reliability",
+    "questionnaire",
+    "observation",
+    "variable",
+    "peer review",
+    "ethical",
+    "median",
+    "content analysis"
+   ]
+  },
+  {
+   "id": "ps-7",
+   "name": "Issues and debates",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-7.1",
+   "name": "Issues and debates",
+   "level": "subtopic",
+   "parent": "ps-7",
+   "keywords": [
+    "gender bias",
+    "culture bias",
+    "free will",
+    "determinism",
+    "nature-nurture",
+    "reductionism",
+    "idiographic",
+    "nomothetic"
+   ]
+  },
+  {
+   "id": "ps-8",
+   "name": "Options",
+   "level": "topic",
+   "keywords": []
+  },
+  {
+   "id": "ps-8.1",
+   "name": "Relationships, gender and cognition",
+   "level": "subtopic",
+   "parent": "ps-8",
+   "keywords": [
+    "sexual selection",
+    "partner",
+    "relationship",
+    "gender",
+    "androgyny",
+    "piaget",
+    "vygotsky",
+    "theory of mind"
+   ]
+  },
+  {
+   "id": "ps-8.2",
+   "name": "Schizophrenia, eating and stress",
+   "level": "subtopic",
+   "parent": "ps-8",
+   "keywords": [
+    "schizophreni",
+    "eating",
+    "obesity",
+    "anorexia",
+    "stress",
+    "cortisol"
+   ]
+  },
+  {
+   "id": "ps-8.3",
+   "name": "Aggression, forensic and addiction",
+   "level": "subtopic",
+   "parent": "ps-8",
+   "keywords": [
+    "aggress",
+    "offend",
+    "crim",
+    "prison",
+    "addict",
+    "smoking",
+    "gambling"
+   ]
+  }
+ ]
+}

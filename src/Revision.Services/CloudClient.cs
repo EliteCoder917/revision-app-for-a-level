@@ -10,7 +10,10 @@ namespace Revision.Services;
 public enum AuthError { None, Invalid, NotVerified, BadCode, WeakPassword, RateLimited, Offline, NotConfigured, Other }
 public sealed class AuthException(AuthError e, string m) : Exception(m) { public AuthError Error { get; } = e; }
 public sealed class AuthSession { public string AccessToken { get; set; } = ""; public string RefreshToken { get; set; } = ""; public DateTime Expires { get; set; } public string UserId { get; set; } = ""; public string Email { get; set; } = ""; }
-public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines);
+public sealed record UsageInfo(int Used, int Limit, int Credits, int CreditPence, DateTimeOffset? Reset, bool AiEnabled, bool TopUps, List<UsageLine> Lines, string Status = "active", string Role = "member");
+public sealed record GroupMember(string UserId, string Email, string Role, string Status);
+public sealed record GroupInfo(int Budget, bool AiEnabled, string Provider, List<GroupMember> Members);
+public sealed record OnlinePack(string Id, string Version, string Title, string Path, string Sha, long Bytes, string Licence);
 public sealed record UsageLine(DateTime At, string Operation, string Model, string Status, int Units, double Pence);
 
 /// <summary>Supabase Auth, sync and usage over HTTPS. Tokens and passwords are never written to logs.</summary>
@@ -98,6 +101,30 @@ public sealed partial class CloudClient(HttpClient http, AppConfig cfg, ICredent
     public async Task<UsageInfo> Usage(CancellationToken ct = default)
     {
         var t = await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in to see your AI requests."); var j = (await Send(HttpMethod.Post, "/rest/v1/rpc/my_usage", new { }, t, ct))!;
-        return new((int)j["used"]!, (int)j["limit"]!, 0, (int)Math.Floor((double)j["credit_micropence"]! / 1_000_000), j["next_reset"] is { } r ? DateTimeOffset.Parse((string)r!) : null, (bool)j["ai_enabled"]!, (bool)j["topups_enabled"]!, j["lines"]!.AsArray().Select(l => new UsageLine(Database.Time((string)l!["at"]!), (string)l["operation"]!, (string?)l["model"] ?? "", (string)l["status"]!, (int)l["units"]!, (double)l["cost_micropence"]! / 1_000_000)).ToList());
+        return new((int)j["used"]!, (int)j["limit"]!, 0, (int)Math.Floor((double)j["credit_micropence"]! / 1_000_000), j["next_reset"] is { } r ? DateTimeOffset.Parse((string)r!) : null, (bool)j["ai_enabled"]!, (bool)j["topups_enabled"]!, j["lines"]!.AsArray().Select(l => new UsageLine(Database.Time((string)l!["at"]!), (string)l["operation"]!, (string?)l["model"] ?? "", (string)l["status"]!, (int)l["units"]!, (double)l["cost_micropence"]! / 1_000_000)).ToList(), (string?)j["status"] ?? "pending", (string?)j["role"] ?? "member");
+    }
+
+    // ---------- group owner controls (checked again on the server) ----------
+    async Task<JsonNode?> Rpc(string name, object args, CancellationToken ct) => await Send(HttpMethod.Post, "/rest/v1/rpc/" + name, args, await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in first."), ct);
+    public async Task<GroupInfo> Group(CancellationToken ct = default) { var j = (await Rpc("admin_group", new { }, ct))!; var s = j["settings"]!; return new((int)s["daily_budget"]!, (bool)s["ai_enabled"]!, (string)s["ai_provider"]!, j["members"]!.AsArray().Select(m => new GroupMember((string)m!["user_id"]!, (string?)m["email"] ?? "", (string)m["role"]!, (string)m["status"]!)).ToList()); }
+    public Task SetMember(string user, string status, CancellationToken ct = default) => Rpc("admin_set_member", new { p_user = user, p_status = status }, ct);
+    public Task SetBudget(int budget, CancellationToken ct = default) => Rpc("admin_set_budget", new { p_budget = budget }, ct);
+    public Task SetAi(bool on, CancellationToken ct = default) => Rpc("admin_set_ai", new { p_enabled = on }, ct);
+
+    // ---------- packs the owner has permission to share ----------
+    public async Task<List<OnlinePack>> OnlinePacks(CancellationToken ct = default) => (await Send(HttpMethod.Get, "/rest/v1/resource_packs?select=id,version,title,path,sha256,bytes,licence&order=title", null, await Token(ct) ?? throw new AuthException(AuthError.Invalid, "Log in to see online packs."), ct))!.AsArray().Select(p => new OnlinePack((string)p!["id"]!, (string)p["version"]!, (string)p["title"]!, (string)p["path"]!, (string)p["sha256"]!, (long)p["bytes"]!, (string)p["licence"]!)).ToList();
+    /// <summary>Downloads to a temporary file, resuming if interrupted, and checks the hash before it can be installed.</summary>
+    public async Task<string> Download(OnlinePack p, string folder, Action<int>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(folder); var part = Path.Combine(folder, p.Sha + ".part"); var t = await Token(ct); long have = File.Exists(part) ? new FileInfo(part).Length : 0; if (have >= p.Bytes) { File.Delete(part); have = 0; }
+        using var r = new HttpRequestMessage(HttpMethod.Get, $"{Base}/storage/v1/object/authenticated/packs/{Uri.EscapeDataString(p.Path)}"); r.Headers.Add("apikey", cfg.SupabaseAnonKey); r.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t); if (have > 0) r.Headers.Range = new RangeHeaderValue(have, null);
+        try
+        {
+            using var x = await http.SendAsync(r, HttpCompletionOption.ResponseHeadersRead, ct); if (!x.IsSuccessStatusCode) throw new AuthException(AuthError.Other, "That pack isn't available to your account."); bool more = x.StatusCode == HttpStatusCode.PartialContent;
+            await using (var f = new FileStream(part, more ? FileMode.Append : FileMode.Create)) { await using var s = await x.Content.ReadAsStreamAsync(ct); var b = new byte[81920]; long n = more ? have : 0; int k; while ((k = await s.ReadAsync(b, ct)) > 0) { await f.WriteAsync(b.AsMemory(0, k), ct); n += k; if (n > p.Bytes) throw new AuthException(AuthError.Other, "The download was larger than expected, so it was stopped."); progress?.Invoke((int)(100 * n / Math.Max(1, p.Bytes))); } }
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException) { throw new AuthException(AuthError.Offline, "The download stopped. Try again to carry on from where it got to."); }
+        if (PackFile.Hash(await File.ReadAllBytesAsync(part, ct)) != p.Sha) { File.Delete(part); throw new AuthException(AuthError.Other, "The download was damaged, so it wasn't installed. Try again."); }
+        var done = Path.Combine(folder, p.Id + ".revpack"); File.Move(part, done, true); return done;
     }
 }

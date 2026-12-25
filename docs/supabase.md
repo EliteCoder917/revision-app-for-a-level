@@ -1,0 +1,56 @@
+# Supabase setup
+
+About 15 minutes. The app works without this, so do it only when you want accounts and sync.
+
+1. **Create a project** at [supabase.com](https://supabase.com). A London region keeps data in the UK.
+2. **Create the database.** Open **SQL Editor**, paste all of [`supabase/setup.sql`](../supabase/setup.sql) and press **Run**. It's safe to run again.
+3. **Turn on email codes.** In **Authentication > Sign In / Providers > Email**, keep **Confirm email** on and set the code length to 6. In **Authentication > Emails**, paste `supabase/templates/confirmation.html` into *Confirm signup* and `recovery.html` into *Reset password*. The app needs the `{{ .Token }}` code, not a link.
+4. **Add an email sender.** Supabase's built-in sender only allows a few emails an hour, and only to your own team. Add an SMTP service in **Authentication > Emails > SMTP Settings** before your friends sign up.
+5. **Connect the app.** Copy the project URL and the **publishable** (anon) key into `src/Revision.App/appsettings.json`, then build again. This key is meant to be public. Never put the secret or service-role key in the app: it refuses to start if you do.
+6. **Create your account first.** The first verified account becomes the group owner. Approve friends in the app under **Account**.
+
+Accounts and sync now work. The steps below are only for shared AI marking.
+
+## Shared AI marking from your own PC
+
+The server never talks to a model directly on your network. It goes through a small gateway that checks a secret key.
+
+1. Install a model, for example with Ollama: `ollama pull <model>`. Check that the model's licence suits your use.
+2. Start the gateway with a long random key:
+
+   ```powershell
+   $env:REVISE_GATEWAY_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+   python tools/model-gateway/gateway.py --model <model>
+   ```
+
+3. Publish `http://127.0.0.1:8787` through an https tunnel, such as Cloudflare Tunnel. Never open the model's own port to the internet.
+4. Deploy the server function and its secrets with the Supabase CLI:
+
+   ```powershell
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   npx supabase secrets set AI_BASE_URL=https://<your-tunnel>/v1 AI_MODEL=<model> AI_API_KEY=<gateway key>
+   npx supabase functions deploy ai-gateway
+   ```
+
+5. In the app, open **Account**, set the daily budget and turn on the shared AI. Each student then chooses **The group's AI service** in Settings.
+
+Marking only works while your PC, the model and the tunnel are running. Otherwise answers wait in a queue, and students can mark their own.
+
+## The daily allowance
+
+The budget is split equally between approved members at midnight UK time. Any remainder rotates, so 500 requests between six people gives 84, 84, 83, 83, 83, 83 on day one and evens out over three days. Failed calls and repeats of the same request cost nothing.
+
+## Things that are off on purpose
+
+- **Gemini** needs `ALLOW_GEMINI=true` and `GEMINI_API_KEY` as server secrets, plus `update app_settings set ai_provider = 'gemini', allow_gemini = true;` in the SQL editor. Google's terms don't allow this for a group with under-18s, so leave it off unless that changes. A key in a local `.env` file isn't used by the app or uploaded.
+- **Payments** are a sandbox only. No payment company is connected.
+
+## Sharing packs with your group
+
+Only share material you wrote or have permission to share. Upload the `.revpack` to the private `packs` bucket, then add a row:
+
+```sql
+insert into resource_packs (id, version, title, course_key, path, sha256, bytes, licence, may_share)
+values ('my-pack', '1.0.0', 'Our practice questions', 'edexcel-9ph0', 'my-pack.revpack', '<sha256>', <bytes>, 'Written by us', true);
+```
