@@ -30,15 +30,34 @@ def lower(s: str) -> str:
         else: i = e
     return s
 
-UP = str.maketrans("0123456789-−–", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁻")
+DOWN = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789−"); UP = str.maketrans("0123456789-−–", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁻⁻")
+
+def level(s: str) -> str:
+    """Moves a bracket into the maths it belongs to, when only one of a pair ended up inside the dollar signs."""
+    bits = s.split("$")
+    if len(bits) % 2 == 0: return s
+    for i in range(1, len(bits), 2):
+        for _ in range(3):
+            d = low = 0
+            for c in bits[i]: d += (c == "(") - (c == ")"); low = min(low, d)
+            if low < 0 and (m := re.search(r"(\(?[\d.+−× ]*\()([\d.+−× ]*)$|\(([\d.+−× ]*)$", bits[i - 1])):
+                at = bits[i - 1].rindex("("); bits[i] = re.sub(r" ", "", bits[i - 1][at:]) + bits[i]; bits[i - 1] = bits[i - 1][:at]
+            elif low >= 0 and d > 0 and (m := re.match(r"[\d.+−×=<> ]{0,14}\)", bits[i + 1])): bits[i] += re.sub(r" ", "", m[0]); bits[i + 1] = bits[i + 1][m.end():]
+            else: break
+    return "$".join(bits)
 
 def smooth(s: str) -> str:
     """Joins numbers, powers and brackets that were cut where italics start or stop."""
     s = re.sub(r"(\$[^$]*\d)\$(\.\d+)", r"\1\2$", s) # $F=8$.99
+    s = re.sub(r"([A-Za-z0-9)\"])\$([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)\^\(", lambda m: f"${m[1]}^(" + m[2].translate(DOWN), s) # e$⁻^(0.2t)$
+    s = re.sub(r"([A-Za-z0-9)\"])([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)\$\^\(", lambda m: f"${m[1]}^(" + m[2].translate(DOWN), s)
+    s = re.sub(r"\^\(([−–-]?\d*\.)\)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", lambda m: f"^({m[1]}" + m[2].translate(DOWN) + ")", s) # ^(0.)⁵
+    s = re.sub(r"(?<![\d.])0(\d{1,4})\.(?=[A-Za-z$)×]|\s*$)", r"0.\1", s)
     s = re.sub(r"\$([)A-Za-z0-9 ]*\)?)\^\(([−–-]?\d+)\$\)", lambda m: m[1] + m[2].translate(UP), s) # (3 m$)^(2$)
     s = re.sub(r"\$\)\^\(([−–-]?\d+)\)", lambda m: ")" + m[1].translate(UP) + "$", s) # (28$)^(2)=2.9$
     s = re.sub(r"(\d)\$(\d)\^\(([−–-]?\d+)\)", lambda m: m[1] + m[2] + m[3].translate(UP) + "$", s) # 1$0^(−3)$
-    s = re.sub(r"°\$", "$°", s) if re.search(r"\$[^$]*°\$", s) else s
+    s = re.sub(r"sqrt\(([^()]*?),\)", r"sqrt(\1),", s); s = re.sub(r"(?<=\d) ?\$\^\((st|nd|rd|th)\)\$", r"\1", s); s = re.sub(r"\b([A-Za-z]) \$\^\(", r"$\1^(", s)
+    s = level(s); s = re.sub(r"°\$", "$°", s) if re.search(r"\$[^$]*°\$", s) else s
     s = re.sub(r"\$\s*\$", "", s); i = 0
     while (i := s.find("√$(", i)) >= 0: # a root sign beside a fraction covers it
         e = balanced(s, i + 2); i += 1

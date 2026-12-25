@@ -29,7 +29,7 @@ public class MathsTests
     [Fact]
     public void Every_structure_survives_save_and_linear_round_trip()
     {
-        foreach (var s in new[] { "((x^(2)+1)/(sqrt(x)))", "int(0,1,x^(2),x)+int(cos(x),x)", "root(3,x)+abs(x−1)", "binom(n,r)p^(r)", "sum(r=1,n,r^(2))", "lim(h→0,((f(x+h)−f(x))/(h)))", "diffn(2,x,y)", "vec(a)+hat(n)", "log_(2)(8)", "x_(1)^(2)", "2πsin(2θ)", "2bold(i)−a bold(j)" })
+        foreach (var s in new[] { "((x^(2)+1)/(sqrt(x)))", "int(0,1,x^(2),x)+int(cos(x),x)", "root(3,x)+abs(x−1)", "binom(n,r)p^(r)", "sum(r=1,n,r^(2))", "lim(h→0,((f(x+h)−f(x))/(h)))", "diffn(2,x,y)", "vec(a)+hat(n)", "log_(2)(8)", "x_(1)^(2)", "2πsin(2θ)", "2bold(i)−a bold(j)", "col(1,−8,2)=2col(a,b,c)" })
         { var d = LinearParser.ParseDocument(s, true); var j = MathSerializer.ToJson(d); Assert.Equal(j, MathSerializer.ToJson(MathSerializer.FromJson(j))); Assert.Equal(s, MathSerializer.ToLinear(d)); Assert.Equal(j, MathSerializer.ToJson(LinearParser.ParseDocument(MathSerializer.ToLinear(d), true))); }
     }
     [Fact]

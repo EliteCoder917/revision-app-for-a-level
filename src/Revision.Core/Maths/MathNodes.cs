@@ -80,6 +80,15 @@ public sealed class Fence : MathNode
     public override string Tag => "fence";
 }
 
+/// <summary>A column vector of three or more numbers. Two are written as a binomial, which looks the same.</summary>
+public sealed class Column : MathNode
+{
+    public IReadOnlyList<MathRow> Rows { get; }
+    public Column(IEnumerable<MathRow> rows) => Rows = rows.Select(r => Own(r)).ToList();
+    public override IReadOnlyList<MathRow> Slots => Rows;
+    public override string Tag => "col";
+}
+
 /// <summary>Integral, sum, product or limit with bounds and an operand.</summary>
 public sealed class BigOp : MathNode
 {

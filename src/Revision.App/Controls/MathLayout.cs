@@ -77,7 +77,7 @@ public sealed class MathLayout(Brush ink, Brush faint, double dpi)
         var n = r.Items[i]; double axis = size * 0.27, small = Math.Max(9.5, size * 0.72); var b = n switch
         {
             Sym { Prose: true } s => Glyph(s.Text, size * 0.94, Prose), Sym s => Symbol(r, i, s, size), Fraction f => Frac(f, size, small, axis), Script s => Scripts(s, size, small, prev),
-            Root q => RootBox(q, size, small), Fence f => FenceBox(f, size, small, axis), BigOp g => Big(g, size, small, axis), Derivative d => Deriv(d, size, small, axis), Accent a => AccentBox(a, size), InlineMath m => Inline(m, size), _ => new Box()
+            Root q => RootBox(q, size, small), Fence f => FenceBox(f, size, small, axis), Column v => ColumnBox(v, size, small, axis), BigOp g => Big(g, size, small, axis), Derivative d => Deriv(d, size, small, axis), Accent a => AccentBox(a, size), InlineMath m => Inline(m, size), _ => new Box()
         }; b.Node = n; return b;
     }
     Box Symbol(MathRow r, int i, Sym s, double size)
@@ -110,6 +110,13 @@ public sealed class MathLayout(Brush ink, Brush faint, double dpi)
     {
         if (f.Kind == "binom") { var a = Row(f.Body, small, slot: true); var b = Row(f.Second!, small, slot: true); double w = Math.Max(a.W, b.W), ua = axis + size * 0.12 + a.H, db = -axis + size * 0.12 + b.H; var l = Paren(true, Math.Max(size, ua), Math.Max(size * 0.5, db), size); var r = Paren(false, l.Asc, l.Desc, size); var x = new Box(); x.Add(l, 0); x.Add(a, l.W + (w - a.W) / 2, -axis - size * 0.12 - a.Desc); x.Add(b, l.W + (w - b.W) / 2, -axis + size * 0.12 + b.Asc); x.Add(r, l.W + w); return x; }
         var c = Row(f.Body, size, slot: true); double pad = size * 0.22, t = c.Asc + size * 0.06, d = c.Desc + size * 0.06; var o = new Box(); o.Add(c, pad); o.W = c.W + pad * 2; o.Asc = t; o.Desc = d; o.Draw = (dc, p) => { foreach (var x in new[] { p.X + pad * 0.45, p.X + o.W - pad * 0.45 }) dc.DrawLine(Line(size), new Point(x, p.Y - t), new Point(x, p.Y + d)); }; return o;
+    }
+    Box ColumnBox(Column v, double size, double small, double axis)
+    {
+        var rows = v.Rows.Select(r => Row(r, small, slot: true)).ToList(); double gap = size * 0.22, w = rows.Max(r => r.W), h = rows.Sum(r => r.H) + gap * (rows.Count - 1), up = axis + h / 2;
+        var l = Paren(true, up + size * 0.05, h - up + size * 0.05, size); var r2 = Paren(false, l.Asc, l.Desc, size); var o = new Box(); o.Add(l, 0); double y = -up;
+        foreach (var r in rows) { o.Add(r, l.W + (w - r.W) / 2, y + r.Asc); y += r.H + gap; }
+        o.Add(r2, l.W + w); return o;
     }
     Box Big(BigOp g, double size, double small, double axis)
     {

@@ -42,6 +42,7 @@ public static class MathSerializer
         Script s => new JsonObject { ["k"] = "script", ["a"] = Opt(s.Sup), ["b"] = Opt(s.Sub) },
         Root r => new JsonObject { ["k"] = "root", ["a"] = Row(r.Body), ["b"] = Opt(r.Index) },
         Fence f => new JsonObject { ["k"] = "fence", ["x"] = f.Kind, ["a"] = Row(f.Body), ["b"] = Opt(f.Second) },
+        Column c => new JsonObject { ["k"] = "col", ["r"] = new JsonArray(c.Rows.Select(r => (JsonNode)Row(r)).ToArray()) },
         BigOp b => new JsonObject { ["k"] = "big", ["x"] = b.Kind, ["a"] = Opt(b.Lower), ["b"] = Opt(b.Upper), ["c"] = Row(b.Body), ["d"] = Opt(b.Var) },
         Derivative d => new JsonObject { ["k"] = "deriv", ["a"] = Opt(d.Order), ["b"] = Row(d.Var), ["c"] = Row(d.Body) },
         Accent a => new JsonObject { ["k"] = "accent", ["x"] = a.Kind, ["a"] = Row(a.Body) },
@@ -69,6 +70,7 @@ public static class MathSerializer
             "script" => new Script(OptRow(o["a"]), OptRow(o["b"])),
             "root" => new Root(ReadRow(o["a"]), OptRow(o["b"])),
             "fence" => new Fence(x, ReadRow(o["a"]), OptRow(o["b"])),
+            "col" => new Column(o["r"]!.AsArray().Select(ReadRow)),
             "big" => new BigOp(x, OptRow(o["a"]), OptRow(o["b"]), ReadRow(o["c"]), OptRow(o["d"])),
             "deriv" => new Derivative(OptRow(o["a"]), ReadRow(o["b"]), ReadRow(o["c"])),
             "accent" => new Accent(x, ReadRow(o["a"])),
@@ -93,7 +95,7 @@ public static class MathSerializer
         return sb.ToString();
     }
     static bool NeedsSpace(char prev, string s, MathNode n) =>
-        char.IsLetter(prev) && char.IsLetter(s[0]) && (n is Sym { IsFunction: true } or Root or BigOp or Derivative or Accent or Fence);
+        char.IsLetter(prev) && char.IsLetter(s[0]) && (n is Sym { IsFunction: true } or Root or BigOp or Derivative or Accent or Fence or Column);
 
     static string Linear(MathNode n) => n switch
     {
@@ -102,6 +104,7 @@ public static class MathSerializer
         Script s => (s.Sub != null ? $"_({ToLinear(s.Sub)})" : "") + (s.Sup != null ? $"^({ToLinear(s.Sup)})" : ""),
         Root r => r.Index == null ? $"sqrt({ToLinear(r.Body)})" : $"root({ToLinear(r.Index)},{ToLinear(r.Body)})",
         Fence f => f.Kind == "binom" ? $"binom({ToLinear(f.Body)},{ToLinear(f.Second!)})" : $"{f.Kind}({ToLinear(f.Body)})",
+        Column c => $"col({string.Join(",", c.Rows.Select(ToLinear))})",
         BigOp b => b.Kind + "(" + string.Join(",", b.Slots.Select(ToLinear)) + ")" + (b.Kind == "int" && b.Lower == null ? "" : ""),
         Derivative d => d.Order == null ? $"diff({ToLinear(d.Var)},{ToLinear(d.Body)})" : $"diffn({ToLinear(d.Order)},{ToLinear(d.Var)},{ToLinear(d.Body)})",
         Accent a => $"{a.Kind}({ToLinear(a.Body)})",
@@ -129,6 +132,7 @@ public static class MathSerializer
         Fraction f => $"\\frac{{{ToLatex(f.Num)}}}{{{ToLatex(f.Den)}}}",
         Script s => (s.Sub != null ? $"_{{{ToLatex(s.Sub)}}}" : "") + (s.Sup != null ? $"^{{{ToLatex(s.Sup)}}}" : ""),
         Root r => r.Index == null ? $"\\sqrt{{{ToLatex(r.Body)}}}" : $"\\sqrt[{ToLatex(r.Index)}]{{{ToLatex(r.Body)}}}",
+        Column c => $"\\begin{{pmatrix}}{string.Join("\\\\", c.Rows.Select(ToLatex))}\\end{{pmatrix}}",
         Fence f => f.Kind == "binom" ? $"\\binom{{{ToLatex(f.Body)}}}{{{ToLatex(f.Second!)}}}" : $"\\left|{ToLatex(f.Body)}\\right|",
         BigOp b => $"\\{b.Kind}" + (b.Lower != null ? $"_{{{ToLatex(b.Lower)}}}" : "") + (b.Upper != null ? $"^{{{ToLatex(b.Upper)}}}" : "") + $" {ToLatex(b.Body)}" + (b.Var != null ? $"\\,d{ToLatex(b.Var)}" : ""),
         Derivative d => d.Order == null ? $"\\frac{{d}}{{d{ToLatex(d.Var)}}}{{{ToLatex(d.Body)}}}" : $"\\frac{{d^{{{ToLatex(d.Order)}}}}}{{d{ToLatex(d.Var)}^{{{ToLatex(d.Order)}}}}}{{{ToLatex(d.Body)}}}",

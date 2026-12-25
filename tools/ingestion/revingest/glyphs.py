@@ -75,6 +75,16 @@ def read(page, font: str, ch: str, x: float, base: float, width: float, size: fl
     cache[key] = got; return got
 
 
+def by_code(ch: str, wide: float, shifted: bool) -> str:
+    """What a Symbol font code stands for, when the drawing is too unusual to recognise. Some files count their codes from 3 instead of 32."""
+    o = ord(ch) - (0xF000 if ord(ch) >= 0xF000 else 0)
+    if shifted: o += 0x1D if o <= 0x60 else 0x3F
+    if o == 0x20: return " "
+    if o == 0xB5: return "μ" if wide > 0.9 and not shifted else "∝"
+    c = PIECES.get(o) or NAMES.get(o); c = SAME.get(c, c)
+    if c is None: return "\ufffd"
+    greek = "α" <= c <= "ω"; return c if shifted or o in PIECES and wide < 0.62 or greek and 0.75 < wide < 1.15 or c in "=" else "\ufffd"
+
 # Cambria Math is saved in a way that loses letters: "ut" comes out as "uuuu". The number of each drawn glyph still says which letter it is.
 def _cambria() -> dict[int, str]:
     U, L, G = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "αβγδεζηθικλμνξοπρσςτυφχψω"; m: dict[int, str] = {}

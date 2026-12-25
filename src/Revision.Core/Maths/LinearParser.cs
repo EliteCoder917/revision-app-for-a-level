@@ -11,7 +11,7 @@ public static class LinearParser
     };
     public static readonly HashSet<string> Functions =
         ["sin", "cos", "tan", "sec", "csc", "cosec", "cot", "ln", "log", "exp", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh"];
-    public static readonly string[] Templates = ["sqrt", "root", "abs", "binom", "int", "sum", "prod", "lim", "diffn", "diff", "vec", "hat", "bar", "dot", "bold"];
+    public static readonly string[] Templates = ["sqrt", "root", "abs", "binom", "col", "int", "sum", "prod", "lim", "diffn", "diff", "vec", "hat", "bar", "dot", "bold"];
 
     public static AnswerDocument ParseDocument(string text, bool maths)
     {
@@ -114,6 +114,7 @@ public static class LinearParser
         ("root", 2) => new Root(a[1], a[0]),
         ("abs", 1) => new Fence("abs", a[0]),
         ("binom", 2) => new Fence("binom", a[0], a[1]),
+        ("col", >= 2) => new Column(a),
         ("int", 4) => new BigOp("int", a[0], a[1], a[2], a[3]),
         ("int", 2) => new BigOp("int", null, null, a[0], a[1]),
         ("sum" or "prod", 3) => new BigOp(w, a[0], a[1], a[2]),

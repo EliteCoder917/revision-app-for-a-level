@@ -77,7 +77,19 @@ def by_shape(page, span: dict, letters: dict) -> list[tuple[str, float, float]]:
     cache = _seen.setdefault(page.parent.name or str(id(page.parent)), {})
     chars = letters.get((span["font"], round(span["bbox"][0], 1), round(span["bbox"][1], 1)))
     if chars is None: return [("\ufffd", span["bbox"][0], span["bbox"][2])] if span["text"].strip() else []
-    return [(" " if c["c"] in " \t\u00a0\u2002\u2003\u2009\u200a\uf020" else glyphs.read(page, span["font"], c["c"], c["origin"][0], c["origin"][1], c["bbox"][2] - c["bbox"][0], span["size"], cache), c["bbox"][0], c["bbox"][2]) for c in chars]
+    if "shifted" not in cache:
+        cache["shifted"] = 0
+        for p in list(page.parent)[:12]: cache["shifted"] += sum(c["c"] in "\x0b\x0c\x0e\x10" for b in p.get_text("rawdict", flags=FLAGS)["blocks"] for l in b.get("lines", []) for s in l["spans"] if "SymbolMT" in s["font"] for c in s["chars"])
+    shifted = cache["shifted"] > 5 and "SymbolMT" in span["font"]
+    if shifted: # codes counted from 3 instead of 32, so an equals sign looks like a space
+        chars = [{**c, "c": "\x04" if c["c"] == " " and 0.52 < (c["bbox"][2] - c["bbox"][0]) / span["size"] < 0.6 else c["c"]} for c in chars]
+    out = []
+    for c in chars:
+        x0, x1 = c["bbox"][0], c["bbox"][2]; k = "=" if c["c"] == "\x04" else " " if c["c"] in " \t\u00a0\u2002\u2003\u2009\u200a\uf020" else glyphs.read(page, span["font"], c["c"], c["origin"][0], c["origin"][1], x1 - x0, span["size"], cache)
+        if k == "\ufffd" and span["font"].split("+")[-1].startswith("Symbol"): k = glyphs.by_code(c["c"], (x1 - x0) / span["size"], shifted)
+        if k == "\ufffd" and glyphs.ink(page, x0, c["origin"][1], x1 - x0, span["size"]) is None: continue # nothing is drawn there
+        out.append((k, x0, x1))
+    return out
 
 def IS_CAMBRIA(f: str) -> bool: return "CambriaMath" in f.replace(" ", "") or f.split("+")[-1] == "Cambria"
 
@@ -104,7 +116,8 @@ def tokens(page, clip=None) -> list[Tok]:
     for b in page.get_text("rawdict", flags=FLAGS)["blocks"]:
         for l in b.get("lines", []):
             for s in l["spans"]: s["text"] = "".join(c["c"] for c in s["chars"])
-            if abs(l["dir"][0] - 1) > 0.01 or JUNK.search("".join(s["text"] for s in l["spans"]).strip()):
+            words = "".join(s["text"] for s in l["spans"]).strip()
+            if abs(l["dir"][0] - 1) > 0.01 or JUNK.search(words) and (words or not any("SymbolMT" in s["font"] for s in l["spans"])):
                 continue
             for s in l["spans"]:
                 f = s["font"]
@@ -114,7 +127,7 @@ def tokens(page, clip=None) -> list[Tok]:
                 if glyphs.IS_SYMBOL.search(f) and "Segoe" not in f:
                     _, y0, _, y1 = s["bbox"]; toks += [Tok(c, x0, y0, x1, y1, s["origin"][1], s["size"], "Italic" in f, "Bold" in f) for c, x0, x1 in by_shape(page, s, letters)]; continue
                 xs = [c["origin"][0] for c in s["chars"]]
-                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])): # MathType sometimes draws a number from its last digit to its first
+                if any(b < a - 0.5 for a, b in zip(xs, xs[1:])) or re.fullmatch(r"\s*\d \d\s*", s["text"]) or not re.search(r"[A-Za-z]{3}", s["text"]) and any(b["bbox"][0] - a["bbox"][2] > 0.15 * s["size"] and a["c"] != " " != b["c"] for a, b in zip(s["chars"], s["chars"][1:])): # MathType sometimes draws a number from its last digit to its first
                     for c in sorted(s["chars"], key=lambda c: c["origin"][0]):
                         if (t := clean(c["c"], f)): toks.append(Tok(t, c["bbox"][0], s["bbox"][1], c["bbox"][2], s["bbox"][3], c["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
                     continue
@@ -123,7 +136,74 @@ def tokens(page, clip=None) -> list[Tok]:
                     continue
                 x0, y0, x1, y1 = s["bbox"]
                 toks.append(Tok(t, x0, y0, x1, y1, s["origin"][1], s["size"], bool(s["flags"] & 2) or "Italic" in f or "Oblique" in f, bool(s["flags"] & 16) or "Bold" in f, None, "Courier" in f or "Consol" in f))
+    toks += radicals(page, clip); toks += moduli(page, toks, clip); drawn = arrows(page, toks, clip); toks += drawn
+    if drawn and not letters: return vectors(toks)
     return join_brackets(toks, page) if letters else toks
+
+def arrows(page, toks: list[Tok], clip=None) -> list[Tok]:
+    """Arrows over vectors that are drawn as lines: a flat stroke with a small head at its right-hand end."""
+    flat, small = [], []
+    for d in page.get_drawings():
+        for it in d["items"]:
+            if it[0] != "l": continue
+            a, b = it[1], it[2]
+            if abs(a.y - b.y) < 0.4 and 5 < abs(a.x - b.x) < 45: flat.append((min(a.x, b.x), max(a.x, b.x), a.y))
+            elif 1 < abs(a.x - b.x) < 6 and 0.5 < abs(a.y - b.y) < 4: small.append((a, b) if a.x > b.x else (b, a))
+    out = []
+    for im in page.get_image_info(): # some files paint the arrows of a whole line as one thin picture
+        r = pymupdf.Rect(im["bbox"])
+        if not (3 < r.height < 32 and r.width > 6): continue
+        caps = sorted((t for t in toks if re.fullmatch(r"\s*[A-Z]{1,2}\s*", t.text) and r.x0 - 4 < t.x0 < r.x1 + 4 and r.y0 < t.base - t.size * 0.85 < r.y1 + 2), key=lambda t: (round(t.base), t.x0)); names: list[list[Tok]] = []
+        for t in caps:
+            if names and abs(names[-1][-1].base - t.base) < 1 and -1 < t.x0 - names[-1][-1].x1 < 1.5: names[-1].append(t)
+            else: names.append([t])
+        for g in names:
+            if len("".join(t.text.strip() for t in g)) != 2: continue
+            x0, x1, b, z = g[0].x0, g[-1].x1, g[0].base, g[0].size; px = page.get_pixmap(matrix=pymupdf.Matrix(4, 4), clip=pymupdf.Rect(x0, b - z * 1.35, x1, b - z * 0.76), colorspace=pymupdf.csGRAY, alpha=False); best = 0
+            for row in range(px.height):
+                line = px.samples[row * px.stride:row * px.stride + px.width]; best = max(best, sum(v < 150 for v in line) / max(1, px.width))
+            if best > 0.5: out.append(Tok(glyphs.ARROW, x0, b - z, x1, b - z + 2, b - z, 8))
+    for x0, x1, y in set(flat):
+        if sum(abs(p.x - x1) < 1.5 and abs(p.y - y) < 1.2 for p, _ in small) < 2 or clip and not clip.contains(pymupdf.Point(x0 + 1, y + 6)): continue
+        under = [t for t in toks if t.text.strip() and 0 < t.base - y < 16 and x0 - 4 < (t.x0 + t.x1) / 2 < x1 + 4]
+        if under and re.fullmatch(r"[A-Za-z\s]{1,5}", "".join(t.text for t in sorted(under, key=lambda t: t.x0))): out.append(Tok(glyphs.ARROW, x0, y - 2, x1, y + 2, y, 8))
+    return out
+
+def moduli(page, toks: list[Tok], clip=None) -> list[Tok]:
+    """Modulus bars that are drawn as pairs of short upright lines with something between them."""
+    up, flat = [], []
+    for d in page.get_drawings():
+        for it in d["items"]:
+            if it[0] != "l": continue
+            a, b = it[1], it[2]
+            if abs(a.x - b.x) < 0.3 and 8 < abs(a.y - b.y) < 34 and (d.get("width") or 0) < 1.2: up.append((a.x, min(a.y, b.y), max(a.y, b.y)))
+            elif abs(a.y - b.y) < 0.6: flat.append((min(a.x, b.x), max(a.x, b.x), a.y))
+    up = sorted(u for u in set(up) if not any(x0 - 1.5 < u[0] < x1 + 1.5 and (abs(y - u[1]) < 1.5 or abs(y - u[2]) < 1.5) for x0, x1, y in flat)); out = []; used = set()
+    for i, u in enumerate(up):
+        if i in used: continue
+        j = next((j for j in range(i + 1, len(up)) if j not in used and abs(up[j][1] - u[1]) < 1 and abs(up[j][2] - u[2]) < 1 and 4 < up[j][0] - u[0] < 160 and any(u[0] < (t.x0 + t.x1) / 2 < up[j][0] and u[1] - 1 < t.base < u[2] + 1 and t.text.strip() for t in toks)), None)
+        if j is None: continue
+        used |= {i, j}; mid = (u[1] + u[2]) / 2 + 3.4; near = [t for t in toks if t.text.strip() and t.size > 9 and u[1] < t.base < u[2] + 1 and -40 < t.x0 - u[0] and t.x1 - up[j][0] < 40]; base = min((t.base for t in near), key=lambda b: abs(b - mid), default=mid)
+        for x in (u[0], up[j][0]):
+            if not clip or clip.contains(pymupdf.Point(x, mid)): out.append(Tok("|", x - 1, u[1], x + 1, u[2], base, 12))
+    return out
+
+def radicals(page, clip=None) -> list[Tok]:
+    """Root signs that are drawn as lines: a long stroke up to the left end of a bar."""
+    flat, up = [], []
+    for d in page.get_drawings():
+        for it in d["items"]:
+            if it[0] != "l": continue
+            a, b = it[1], it[2]
+            if abs(a.y - b.y) < 0.6 and 3 < abs(a.x - b.x) < 330: flat.append((min(a.x, b.x), max(a.x, b.x), (a.y + b.y) / 2))
+            elif abs(a.y - b.y) > 5:
+                t, l = (a, b) if a.y < b.y else (b, a)
+                if 0.7 < t.x - l.x < 0.75 * (l.y - t.y): up.append((t, l))
+    out = []
+    for x0, x1, y in flat:
+        k = next(((t, l) for t, l in up if abs(t.x - x0) < 1.6 and abs(t.y - y) < 1.6), None)
+        if k and not (clip and not clip.contains(k[1])) and not any(abs(o.x1 - x0) < 1 and abs(o.y0 - y) < 1 for o in out): out.append(Tok("√", k[1].x - 2, y, x0, k[1].y, k[1].y - 1.5, 12))
+    return out
 
 STACKS = {"⎛⎜⎝": "(", "⎞⎟⎠": ")", "⎡⎢⎣": "[", "⎤⎥⎦": "]", "⎧⎪⎨⎩": "{", "⎫⎪⎬⎭": "}", "⌠⎮⌡": "∫"}
 ENDS = {"(": "⎛⎝", ")": "⎞⎠", "[": "⎡⎣", "]": "⎤⎦", "{": "⎧⎩", "}": "⎫⎭", "∫": "⌠⌡"}
@@ -138,7 +218,7 @@ def vectors(toks: list[Tok]) -> list[Tok]:
         x0, x1 = g[0].x0, max(t.x1 for t in g); under = sorted((t for t in rest if t.text.strip() and x0 - 3 < (t.x0 + t.x1) / 2 < x1 + 3 and 0 < t.base - g[0].base < 16), key=lambda t: t.x0); name = "".join(t.text.strip() for t in under)
         if re.fullmatch(r"[A-Za-z]{1,3}", name):
             used = {id(t) for t in under}; rest = [t for t in rest if id(t) not in used]; b = under[0]; rest.append(Tok(name, b.x0, b.y0, under[-1].x1, b.y1, b.base, max(b.size, 9), True, False, f"vec({name})"))
-        else: rest.append(Tok("\ufffd", x0, g[0].y0, x1, g[0].y1, g[0].base, g[0].size))
+        elif g[0].size != 8: rest.append(Tok("\ufffd", x0, g[0].y0, x1, g[0].y1, g[0].base, g[0].size))
     return rest
 
 def join_brackets(toks: list[Tok], page) -> list[Tok]:
@@ -166,11 +246,21 @@ def join_brackets(toks: list[Tok], page) -> list[Tok]:
     for m in made: # sit on the same line as the text or fraction beside it
         near = [t for t in rest if t.text.strip() and t.size >= 9 and abs(t.base - m.base) < 4 and -2 < min(abs(t.x0 - m.x1), abs(m.x0 - t.x1)) < 60]
         if near: m.base = min(near, key=lambda t: abs(t.base - m.base)).base
+    columns: list[tuple] = []
     for a in made: # two rows with no line between them are a column vector or a binomial, not a fraction
         if a.text not in "([": continue
         b = min((m for m in made if m.text in ")]" and m.x0 > a.x0 and abs(m.y0 - a.y0) < 4), key=lambda m: m.x0, default=None)
         inside = [t for t in rest if b and t.text.strip() and a.x1 - 1 < (t.x0 + t.x1) / 2 < b.x0 + 1 and a.y0 < t.base < a.y1 + 2]
+        if b is not None and inside and b.x0 - a.x1 < 90 and not any(a.x0 < f.x0 and f.x1 < b.x1 + 1 and a.y0 < f.y0 < a.y1 for f in flat):
+            rows: list[list[Tok]] = []
+            for t in sorted(inside, key=lambda t: t.base):
+                if rows and t.base - rows[-1][0].base < 5: rows[-1].append(t)
+                else: rows.append([t])
+            if 2 <= len(rows) <= 4 and all(9 < q[0].base - p[0].base < 24 for p, q in zip(rows, rows[1:])) and len(columns) < 40:
+                used = {id(t) for t in inside}; columns.append((a, b, used, ",".join(linear(x) for x in rows), len(rows))); continue
         if b is None or not inside or (not any(abs(t.base - a.base) < 3 for t in inside) and not any(a.x0 < f.x0 and f.x1 < b.x1 + 1 and a.y0 < f.y0 < a.y1 for f in flat)): a.text = "\ufffd"
+    for a, b, used, text, n in columns:
+        rest = [t for t in rest if id(t) not in used]; made = [m for m in made if m is not a and m is not b]; made.append(Tok(text, a.x0, a.y0, b.x1, a.y1, (a.y0 + a.y1) / 2 + 3.2, 12, False, False, f"binom({text})" if n == 2 else f"col({text})"))
     return rest + made
 
 def within(toks: list[Tok], r) -> list[Tok]:
@@ -191,7 +281,7 @@ def bars(page, clip=None) -> list[pymupdf.Rect]:
         for it in d["items"]:
             if it[0] == "l" and abs(it[1].x - it[2].x) < 0.6 and abs(it[1].y - it[2].y) > 6: posts.append((it[1].x, min(it[1].y, it[2].y), max(it[1].y, it[2].y)))
             elif it[0] == "re" and it[1].width < 1.6 and it[1].height > 6: posts.append(((it[1].x0 + it[1].x1) / 2, it[1].y0, it[1].y1))
-            elif it[0] == "re" and it[1].height > 6: posts += [(it[1].x0, it[1].y0, it[1].y1), (it[1].x1, it[1].y0, it[1].y1)]
+            elif it[0] == "re" and it[1].height > 6 and (d.get("color") is not None or not d.get("fill") or sum(d["fill"]) < 1): posts += [(it[1].x0, it[1].y0, it[1].y1), (it[1].x1, it[1].y0, it[1].y1)]
     for d in drawn:
         for it in d["items"]:
             if it[0] == "l" and abs(it[1].y - it[2].y) < 0.6:
@@ -209,7 +299,7 @@ def linear(toks: list[Tok]) -> str:
     toks = sorted((t for t in toks if t.text.strip() or t.maths), key=lambda t: t.x0)
     if not toks:
         return ""
-    size = max(t.size for t in toks); big = [t for t in toks if t.size > size * 0.82]; base = sorted(t.base for t in big)[len(big) // 2]
+    size = max((t.size for t in toks if re.search(r"\w", t.text)), default=max(t.size for t in toks)); big = [t for t in toks if t.size > size * 0.82 and re.search(r"\w", t.text)] or toks; base = sorted(t.base for t in big)[len(big) // 2]
     out, mode, buf = "", "", ""
     def flush():
         nonlocal out, buf
@@ -228,12 +318,15 @@ def linear(toks: list[Tok]) -> str:
 
 WORDS = re.compile(r"(?=.*[a-z]{3})[A-Za-z][A-Za-z ,'’-]*"); NAMES = re.compile(r"(?:a?(?:sin|cos|tan)h?|arc(?:sin|cos|tan)|cosec|sec|cot|log|ln|exp|lim|max|min|mol|dm|cm|mm|kg|Pa|Hz|eff|MeV|GeV|keV)")
 
-def fold_fractions(toks: list[Tok], rules: list[pymupdf.Rect]) -> tuple[list[Tok], list[pymupdf.Rect]]:
+def fold_fractions(toks: list[Tok], rules: list[pymupdf.Rect], widest: float = 170) -> tuple[list[Tok], list[pymupdf.Rect]]:
     """Replaces a bar with text above and below by one fraction token. Works outwards from the shortest bar."""
     left = []
     for r in rules:
-        if r.width > 170:
+        if r.width > widest:
             left.append(r); continue
+        root = next((t for t in toks if t.text.strip() == "√" and not t.maths and abs(r.x0 - t.x1) < 4 and t.y0 - 6 < r.y0 < t.y1 and r.y0 < t.y0 + 5), None)
+        if root is not None: # the bar of a root sign, perhaps inside a fraction
+            toks, _ = fold_roots(toks, [r]); continue
         inside = [t for t in toks if t.text.strip() and not is_rule(t) and t.x0 > r.x0 - 3.5 and t.x1 < r.x1 + 3.5]
         up = [t for t in inside if r.y0 - 19 < t.base < r.y0 + 0.5]; down = [t for t in inside if r.y0 + 4 < t.base < r.y0 + 19]
         if not up or not down:
@@ -244,7 +337,11 @@ def fold_fractions(toks: list[Tok], rules: list[pymupdf.Rect]) -> tuple[list[Tok
         size = max(t.size for t in up + down); used = {id(t) for t in up + down}
         toks = [t for t in toks if id(t) not in used]
         if size < 8.6: # a small raised fraction is a power, as in t to the power of a half
-            x0 = min(r.x0, *(t.x0 for t in up + down)); on = max((t for t in toks if t.text.strip() and t.size > size * 1.2 and -1 < x0 - t.x1 < 5 and 5.2 < t.base - r.y0 < 15), key=lambda t: t.x1, default=None)
+            x0 = min(r.x0, *(t.x0 for t in up + down)); on = None
+            if on is None and (minus := next((t for t in toks if t.text.strip() in ("−", "-", "–") and t.size < 9.5 and -1 < x0 - t.x1 < 2.5 and abs(t.base - r.y0 - 2) < 3), None)) is not None: # to the power of minus a half
+                on = max((t for t in toks if t is not minus and t.text.strip() and t.size > size * 1.2 and -1 < minus.x0 - t.x1 < 5 and 5.2 < t.base - r.y0 < 15), key=lambda t: t.x1, default=None)
+                if on is not None: toks = [t for t in toks if t is not minus]; x0 = minus.x0; a = "−" + (a if re.fullmatch(r"\w+", a) else f"({a})")
+            if on is None: on = max((t for t in toks if t.text.strip() and t.size > size * 1.2 and -1 < x0 - t.x1 < 5 and 5.2 < t.base - r.y0 < 15), key=lambda t: t.x1, default=None)
             if on is not None: toks.append(Tok(f"^({a})/({b})", x0, on.y0, max(r.x1, *(t.x1 for t in up + down)), on.y1, on.base, on.size, True, False, f"^((({a})/({b})))")); continue
         toks.append(Tok(f"({a})/({b})", min(r.x0, *(t.x0 for t in up + down)), min(t.y0 for t in up), max(r.x1, *(t.x1 for t in up + down)), max(t.y1 for t in down), r.y0 + size * 0.27, max(size, 12), True, False, f"(({a})/({b}))"))
     return toks, left
@@ -278,8 +375,35 @@ def fold_nuclides(toks: list[Tok]) -> list[Tok]:
         i += 1
     return out
 
+def limits(toks: list[Tok]) -> list[Tok]:
+    """Integral signs, sums and tall brackets take the small numbers printed above and below them, and signs beside a tall fraction sit on its line."""
+    toks = [Tok(**vars(t)) for t in toks]; ink = [t for t in toks if t.text.strip()]
+    for v in [t for t in ink if t.text.strip() in ("∫", "∑", "Σ", "]", ")", "|") and not t.maths]:
+        s = v.text.strip(); big = s in "∫∑Σ"; near = min((t for t in ink if t is not v and (t.maths or t.size > 9.2) and (-2 < t.x0 - v.x1 < 26 if big else -26 < t.x1 - v.x0 < 2) and abs(t.base - v.base) < 15 and t.text.strip() not in "∫∑Σ"), key=lambda t: abs(t.x0 - v.x1 if big else t.x1 - v.x0) + 0.3 * abs(t.base - v.base), default=None)
+        if big and near: v.base = near.base
+        base = near.base if near else v.base; found = {}
+        for way in "ud":
+            c = sorted((t for t in ink if t.size < 9.2 and not t.maths and v.x0 - (4 if big else -1) <= t.x0 < v.x1 + (12 if big else 7) and ((base - 34 < t.base < base - 8) if way == "u" else (base + 5 < t.base < base + 30))), key=lambda t: t.x0)
+            if c:
+                run = [c[0]]
+                for t in sorted((t for t in ink if t.size < 9.2 and not t.maths and abs(t.base - c[0].base) < 2.5 and t.x0 > c[0].x0), key=lambda t: t.x0):
+                    if -1 < t.x0 - run[-1].x1 < 3: run.append(t)
+                found[way] = run
+        if not found or not big and s == "|" and "d" not in found: continue
+        used = {id(t) for r in found.values() for t in r}; toks = [t for t in toks if id(t) not in used]; ink = [t for t in ink if id(t) not in used]
+        v.maths = s + "".join(f"{k}({linear(found[w])})" for w, k in (("d", "_"), ("u", "^")) if w in found); v.base = base if big else v.base; v.x1 = max([v.x1] + [t.x1 for r in found.values() for t in r]); v.size = max(v.size, 10)
+    loose = re.compile(r"[=+−–\-×÷<>≤≥≠≈⇒→()\[\]{},.±∴\s]+")
+    for t in [t for t in ink if t.size > 9 and not t.maths and loose.fullmatch(t.text)]:
+        if any(o is not t and abs(o.base - t.base) < 2.6 and (o.maths or not loose.fullmatch(o.text)) and max(o.x0 - t.x1, t.x0 - o.x1) < 60 for o in ink): continue
+        side = [o for o in ink if o is not t and (o.maths or o.size > 9 and not loose.fullmatch(o.text)) and 2.6 <= abs(o.base - t.base) < 9 and max(o.x0 - t.x1, t.x0 - o.x1) < 14]
+        if side: t.base = min(side, key=lambda o: (abs(o.base - t.base), max(o.x0 - t.x1, t.x0 - o.x1))).base
+    for t in [t for t in ink if not t.maths and re.fullmatch(r"\s*(?:sin|cos|tan|ln|log|cot|sec|cosec)\s*", t.text)]: # function names set a little high or low
+        side = [o for o in ink if o is not t and (o.maths or o.size > 9) and max(o.x0 - t.x1, t.x0 - o.x1) < 9 and abs(o.base - t.base) < 6]
+        if side and all(abs(o.base - t.base) >= 2.6 for o in side): t.base = min(side, key=lambda o: abs(o.base - t.base)).base
+    return toks
+
 def lines_of(toks: list[Tok], page: int) -> list[Line]:
-    toks = [t for t in toks if not is_rule(t)]; lim = small_below(toks)
+    toks = limits([t for t in toks if not is_rule(t)]); lim = small_below(toks)
     body = sorted((t for t in toks if t.size >= lim or t.maths), key=lambda t: (not t.text.strip(), t.base, t.x0)); rows: list[list[Tok]] = []
     for t in body:
         for r in rows[-4:] if t.text.strip() else rows:
@@ -310,7 +434,7 @@ def lines_of(toks: list[Tok], page: int) -> list[Line]:
 
 def rich(line: Line, skip: int = 0) -> str:
     """The line as app text: plain words, with $maths$ where symbols need typesetting. `skip` drops leading characters."""
-    toks = [t for t in line.toks]; top = max((t.size for t in toks if not t.maths), default=12); main = [t for t in toks if t.size >= top * 0.82 and not t.maths] or toks; size = max(t.size for t in main); base = main[0].base
+    toks = [t for t in line.toks]; top = max((t.size for t in toks if not t.maths and re.search(r"\w", t.text)), default=max((t.size for t in toks if not t.maths), default=12)); main = [t for t in toks if t.size >= top * 0.82 and not t.maths and re.search(r"\w", t.text)] or [t for t in toks if t.size >= top * 0.82 and not t.maths] or toks; size = max(t.size for t in main); base = main[0].base
     parts: list[list] = [] # kind, text: w words, o operator or number, m maths
     mixed = any(not t.bold and re.search(r"[A-Za-z]{3}", t.text) for t in toks) or not any(re.search(r"[A-Za-z]{3}", t.text) for t in toks) # not a line that is all in bold
     prev = None

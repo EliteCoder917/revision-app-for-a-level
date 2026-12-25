@@ -105,6 +105,7 @@ def _atom(t, i) -> tuple[str, int]:
         while k < len(t) and t[k] != "\\end": body.append(t[k]); k += 1
         _, k = _raw(t, k + 1); rows = [r for r in "".join(body).split("\\\\") if r.strip()]
         if env in ("pmatrix", "bmatrix") and len(rows) == 2 and "&" not in "".join(body): return f"binom({linear(rows[0])},{linear(rows[1])})", k
+        if env in ("pmatrix", "bmatrix") and 3 <= len(rows) <= 6 and "&" not in "".join(body): return f"col({','.join(linear(r) for r in rows)})", k
         raise Unknown(f"environment {env}")
     if c in FUNCTIONS: return " " + c + " ", i + 1
     if c in SYMBOL: return SYMBOL[c], i + 1
